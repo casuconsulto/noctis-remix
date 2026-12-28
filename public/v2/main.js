@@ -237,22 +237,22 @@
   function buildCabin() {
     const b = new L.Builder();   // lit surfaces
     const e = new L.Builder();   // emissive: screens, lights, hologram
-    const wall = [0.36, 0.4, 0.38], wallDark = [0.26, 0.3, 0.29];
-    const trim = [0.55, 0.42, 0.28], floorA = [0.3, 0.26, 0.22],
-      floorB = [0.36, 0.31, 0.26];
+    const wall = [0.16, 0.19, 0.18], wallDark = [0.1, 0.12, 0.11];
+    const trim = [0.32, 0.3, 0.24], floorA = [0.13, 0.14, 0.13],
+      floorB = [0.19, 0.2, 0.18];
 
-    // floor planks + rug with stripes (pattern, not colour alone)
+    // deck grating: dark plates, worn walkway stripes (pattern, not colour alone)
     for (let i = 0; i < 8; i++)
       b.box([-2.3 + 0.29 + i * 0.575, -0.03, -0.3], [0.28, 0.03, 3.0],
         i % 2 ? floorA : floorB);
-    for (let i = 0; i < 7; i++)
-      b.box([0, 0.012, -1.7 + i * 0.34], [1.05, 0.012, 0.16],
-        i % 2 ? [0.45, 0.22, 0.2] : [0.62, 0.44, 0.3]);
+    for (let i = 0; i < 9; i++)
+      b.box([0, 0.012, -2.6 + i * 0.55], [0.5, 0.012, 0.09],
+        i % 2 ? [0.3, 0.28, 0.2] : [0.42, 0.38, 0.24]);
     // ceiling + beams + light strip
     b.box([0, 2.74, -0.3], [2.3, 0.06, 3.0], wallDark);
     for (const z of [-2.4, -0.6, 1.2])
       b.box([0, 2.62, z], [2.3, 0.07, 0.12], trim);
-    e.box([0, 2.66, -0.3], [0.16, 0.02, 2.2], [1.0, 0.92, 0.72]);
+    e.box([0, 2.66, -0.3], [0.1, 0.02, 2.2], [0.55, 0.75, 0.5]); // dim green strip
     // side walls with panel seams
     for (const side of [-1, 1]) {
       b.box([side * 2.36, 1.35, -0.3], [0.06, 1.35, 3.0], wall);
@@ -280,23 +280,21 @@
     b.box([0.52, 1.6, -3.3], [0.025, 0.75, 0.03], frame);
     for (const x of [-1.5, 1.5]) for (const y of [0.9, 2.3])
       e.box([x, y, -3.24], [0.03, 0.03, 0.02], [0.75, 0.72, 0.6]);
-    // sill with a mug and a small plant — someone lives here
+    // sill: bare metal ledge, a strapped canister, a coiled cable
     b.box([0, 0.8, -3.12], [1.6, 0.04, 0.16], trim);
-    b.cylinder([-1.15, 0.84, -3.12], 0.055, 0.05, 0.11, 9, [0.75, 0.4, 0.3], [0.35, 0.2, 0.14]);
-    b.cylinder([1.2, 0.84, -3.12], 0.09, 0.07, 0.14, 9, [0.5, 0.32, 0.22], [0.25, 0.18, 0.12]);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      b.cylinder([1.2 + Math.cos(a) * 0.05, 0.98, -3.12 + Math.sin(a) * 0.05],
-        0.028, 0.004, 0.22 + (i % 3) * 0.05, 5, [0.3, 0.55, 0.32]);
-    }
+    b.cylinder([-1.2, 0.84, -3.12], 0.07, 0.07, 0.22, 10, [0.35, 0.38, 0.36], [0.2, 0.22, 0.2]);
+    b.box([-1.2, 0.95, -3.12], [0.085, 0.02, 0.085], [0.5, 0.42, 0.2]);
+    for (let i = 0; i < 3; i++)
+      b.cylinder([1.25, 0.84 + i * 0.035, -3.12], 0.11 - i * 0.015,
+        0.11 - i * 0.015, 0.03, 12, [0.12, 0.12, 0.13]);
     // helm seat under the window
     b.box([0, 0.28, -2.35], [0.16, 0.28, 0.16], frame);
-    b.box([0, 0.62, -2.35], [0.34, 0.07, 0.32], [0.42, 0.3, 0.24]);
-    b.box([0, 1.05, -2.02], [0.34, 0.45, 0.07], [0.42, 0.3, 0.24]);
-    b.box([0, 1.42, -2.02], [0.2, 0.12, 0.07], [0.5, 0.36, 0.28]);
+    b.box([0, 0.62, -2.35], [0.34, 0.07, 0.32], [0.2, 0.22, 0.2]);
+    b.box([0, 1.05, -2.02], [0.34, 0.45, 0.07], [0.2, 0.22, 0.2]);
+    b.box([0, 1.42, -2.02], [0.2, 0.12, 0.07], [0.26, 0.28, 0.25]);
     // console arc in front of the seat, glowing keys
     b.box([0, 0.78, -2.95], [0.95, 0.1, 0.24], wallDark);
-    const keyCols = [[0.6,0.95,0.55],[0.95,0.8,0.45],[0.55,0.8,0.95],[0.95,0.6,0.5]];
+    const keyCols = [[0.45,0.9,0.45],[0.7,0.85,0.4],[0.4,0.75,0.5],[0.85,0.65,0.3]];
     for (let i = 0; i < 12; i++)
       e.box([-0.8 + i * 0.145, 0.885, -2.95], [0.045, 0.012, 0.07],
         keyCols[i % keyCols.length]);
@@ -304,7 +302,7 @@
     b.box([1.95, 0.45, -1.5], [0.35, 0.45, 0.75], wallDark);
     b.box([1.95, 0.93, -1.5], [0.4, 0.04, 0.8], trim);
     b.box([2.14, 1.42, -1.5], [0.05, 0.46, 0.62], frame);
-    e.box([2.1, 1.42, -1.5], [0.02, 0.4, 0.55], [0.14, 0.32, 0.2]);
+    e.box([2.1, 1.42, -1.5], [0.02, 0.4, 0.55], [0.08, 0.28, 0.14]); // crt green
     for (let i = 0; i < 6; i++)
       e.box([2.08, 1.68 - i * 0.11, -1.62 + (i % 3) * 0.1],
         [0.012, 0.025, 0.3 - (i % 3) * 0.07], [0.55, 0.95, 0.6]);
@@ -312,18 +310,34 @@
     // chart table, left wall: pedestal + glowing disc (hologram above)
     b.cylinder([-1.55, 0, -0.7], 0.42, 0.3, 0.92, 12, wallDark, trim);
     e.cylinder([-1.55, 0.92, -0.7], 0.52, 0.52, 0.03, 20, [0.2, 0.45, 0.4], [0.35, 0.75, 0.65]);
-    // shelf with books, left wall back
+    // storage rack, left wall back: strapped crates + lithium canisters
     b.box([-2.12, 1.5, 1.5], [0.16, 0.03, 0.85], trim);
-    const bookCols = [[0.6,0.3,0.28],[0.3,0.45,0.6],[0.65,0.55,0.3],[0.35,0.55,0.4],[0.55,0.4,0.6]];
-    for (let i = 0; i < 9; i++)
-      b.box([-2.12, 1.68, 0.85 + i * 0.15], [0.11, 0.16, 0.055],
-        bookCols[i % bookCols.length]);
-    // poster, right wall: striped planet over a horizon
-    b.box([2.28, 1.75, 0.9], [0.02, 0.5, 0.38], [0.12, 0.16, 0.26]);
+    b.box([-2.12, 0.75, 1.5], [0.16, 0.03, 0.85], trim);
+    for (let i = 0; i < 3; i++) {
+      b.box([-2.12, 1.72, 0.95 + i * 0.55], [0.14, 0.2, 0.24],
+        i % 2 ? [0.22, 0.24, 0.2] : [0.28, 0.26, 0.2]);
+      b.box([-2.04, 1.72, 0.95 + i * 0.55], [0.02, 0.2, 0.05], [0.45, 0.4, 0.22]);
+    }
     for (let i = 0; i < 4; i++)
-      b.box([2.26, 1.95 - i * 0.11, 0.9], [0.012, 0.04, 0.24 - i * 0.035],
-        [[0.85,0.6,0.4],[0.75,0.5,0.42],[0.6,0.42,0.5],[0.45,0.4,0.6]][i]);
-    b.box([2.26, 1.38, 0.9], [0.012, 0.05, 0.34], [0.3, 0.45, 0.4]);
+      b.cylinder([-2.12, 0.78, 0.9 + i * 0.38], 0.09, 0.09, 0.42, 10,
+        [0.3, 0.34, 0.3], [0.18, 0.2, 0.18]);
+    // exposed conduit + junction boxes, right wall (was: poster)
+    for (let i = 0; i < 3; i++)
+      b.box([2.27, 2.15 - i * 0.14, 0.9], [0.03, 0.045, 1.7],
+        [0.24 - i * 0.04, 0.26 - i * 0.04, 0.24 - i * 0.03]);
+    b.box([2.24, 1.55, 0.55], [0.07, 0.3, 0.24], wallDark);
+    e.box([2.19, 1.62, 0.55], [0.02, 0.04, 0.04], [0.5, 0.9, 0.45]);
+    e.box([2.19, 1.48, 0.55], [0.02, 0.04, 0.04], [0.85, 0.6, 0.25]);
+    // hazard stripes by the door (shape-coded, not colour alone)
+    for (let i = 0; i < 5; i++)
+      b.box([-1.62 + i * 0.21, 0.06, 2.68], [0.1, 0.06, 0.02],
+        i % 2 ? [0.45, 0.38, 0.18] : [0.12, 0.12, 0.12]);
+    // hull ribs: exposed structure every metre
+    for (const z of [-2.6, -1.6, -0.6, 0.4, 1.4, 2.4]) {
+      b.box([-2.28, 1.35, z], [0.05, 1.35, 0.09], wallDark);
+      b.box([2.28, 1.35, z], [0.05, 1.35, 0.09], wallDark);
+      b.box([0, 2.66, z], [2.3, 0.06, 0.09], wallDark);
+    }
     // pipes along the ceiling corners
     for (const side of [-1, 1]) {
       b.cylinder([side * 2.14, 2.5, -3.2], 0.05, 0.05, 0.001, 8, trim);
@@ -355,7 +369,8 @@
   window.addEventListener("keydown", (ev) => {
     if (ev.repeat) return;
     keys[ev.code] = true;
-    if (ev.code === "KeyM") toggleChart();
+    if (ev.code === "KeyM" || ev.code === "KeyC") toggleChart();
+    if (ev.code === "KeyB") brake();
     if (ev.code === "KeyF") toggleHelm();
     if (ev.code === "KeyE") interact();
     if (ev.code === "KeyO") toggleOrbit();
@@ -516,7 +531,8 @@
     const target = state.chart.selected;
     if (!target || target.id === state.star.id) return;
     state.drive = {
-      target: target, t: 0, duration: 6.5,
+      target: target, t: 0,
+      duration: clamp(4.5 + dist3(state.star.pos, target.pos) * 0.09, 5, 9),
       fromYaw: state.ship.yaw, fromPitch: state.ship.pitch,
       distance: dist3(state.star.pos, target.pos),
     };
@@ -543,9 +559,11 @@
   $("btn-helm").addEventListener("click", toggleHelm);
   $("btn-drive").addEventListener("click", startDrive);
   $("btn-orbit").addEventListener("click", toggleOrbit);
-  $("btn-brake").addEventListener("click", () => {
+  function brake() {
+    if (state.mode !== "helm" || state.orbit) return;
     state.ship.vel = state.ship.vel.map((v) => v * 0.25);
-  });
+  }
+  $("btn-brake").addEventListener("click", brake);
   $("prompt").addEventListener("click", interact);
 
   // ---------- update ----------
@@ -685,6 +703,7 @@
       flashFade();
       showReadout(target.code, [
         CLASS_WORDS[target.cls] + " · " + d.distance.toFixed(1) + " ly",
+        "vimana flight complete · lithium " + Math.round(d.distance * 3) + " g",
         state.system.planets.length + " planets — fly, or chart onward",
       ]);
     }
@@ -875,7 +894,7 @@
 
   function drawDriveStreaks(vp, camPos, intensity) {
     const r = G.rng("drive:streaks");
-    const segs = 220;
+    const segs = 420;
     const data = new Float32Array(segs * 2 * 9);
     const fwd = L.forward(state.ship.yaw, state.ship.pitch);
     const right = [Math.cos(state.ship.yaw), 0, -Math.sin(state.ship.yaw)];
@@ -884,14 +903,14 @@
     for (let i = 0; i < segs; i++) {
       const ang = r() * Math.PI * 2;
       const rad = 30 + r() * 260;
-      const phase = (r() + state.time * (0.55 + intensity)) % 1;
+      const phase = (r() + state.time * (0.35 + intensity * 0.9)) % 1;
       const along = 900 - phase * 1500;
-      const len = 30 + intensity * 260 * phase;
+      const len = 20 + intensity * 420 * phase;
       const base = [0, 1, 2].map((j) => camPos[j] +
         right[j] * Math.cos(ang) * rad + up[j] * Math.sin(ang) * rad +
         fwd[j] * along);
       const warm = r();
-      const col = warm < 0.3 ? [1, 0.85, 0.6] : warm < 0.6 ? [0.7, 0.85, 1] : [0.95, 0.97, 1];
+      const col = warm < 0.15 ? [1, 0.85, 0.6] : warm < 0.65 ? [0.62, 0.8, 1] : [0.92, 0.96, 1];
       const bright = intensity * (0.35 + phase * 0.65);
       for (let e = 0; e < 2; e++) {
         const o = (i * 2 + e) * 9;
@@ -939,8 +958,8 @@
     if (mode === "drive") {
       const t = state.drive.t;
       const surge = Math.sin(clamp(t, 0, 1) * Math.PI);
-      fov = state.fov + surge * 0.55;
-      shakeAmp = surge * 0.012;
+      fov = state.fov + surge * surge * 0.5;
+      shakeAmp = surge * 0.008;
     } else if (mode === "helm") {
       fov = state.fov + clamp(speed / 950, 0, 1) * 0.16;
       shakeAmp = state.shake * 0.004;
@@ -954,7 +973,7 @@
     drawSky(vp, camPos, mode === "drive" ? 0.35 : 1);
     if (mode === "drive") {
       const t = state.drive.t;
-      drawDriveStreaks(vp, camPos, Math.sin(clamp(t, 0, 1) * Math.PI));
+      drawDriveStreaks(vp, camPos, Math.pow(Math.sin(clamp(t, 0, 1) * Math.PI), 1.5));
       // the destination star grows ahead
       const grow = smooth(clamp((t - 0.55) / 0.45, 0, 1));
       if (grow > 0) {
@@ -1091,19 +1110,20 @@
   }
   function syncHud() {
     const mode = state.mode;
-    $("btn-chart").textContent = mode === "chart" ? "close chart" : "chart";
-    $("btn-helm").textContent = mode === "helm" ? "stand" : "helm";
+    $("btn-chart").textContent = mode === "chart" ? "close chart [m]" : "chart [m]";
+    $("btn-helm").textContent = mode === "helm" ? "stand [f]" : "helm [f]";
     $("btn-helm").hidden = mode === "chart" || mode === "drive";
     $("btn-chart").hidden = mode === "drive";
     const sel = state.chart.selected;
     $("btn-drive").hidden = !(mode === "chart" && sel && sel.id !== state.star.id);
     if (sel && mode === "chart")
-      $("btn-drive").textContent = "drive · " +
+      $("btn-drive").textContent = "drive [enter] · " +
         dist3(state.star.pos, sel.pos).toFixed(1) + " ly";
     const t = state.target;
     $("btn-orbit").hidden = !(mode === "helm" && t && t.kind === "planet" &&
       (state.orbit || t.dist < t.planet.radius * 9));
-    $("btn-orbit").textContent = state.orbit ? "leave orbit" : "orbit";
+    $("btn-orbit").textContent = state.orbit ? "leave orbit [o]" : "orbit [o]";
+    $("btn-brake").textContent = "brake [b]";
     $("btn-brake").hidden = mode !== "helm" || !!state.orbit;
     $("stick").hidden = !(isTouch && (mode === "cabin" || mode === "helm"));
     $("thrust").hidden = !(isTouch && mode === "helm" && !state.orbit);
@@ -1118,15 +1138,24 @@
       if (dist3(p, [-1.55, 1.6, -0.7]) < 1.5) text = isTouch ? "tap — chart" : "e — chart";
       else if (dist3(p, [0, 1.6, -2.2]) < 1.3) text = isTouch ? "tap — take the helm" : "e — take the helm";
       else if (dist3(p, [1.8, 1.6, -1.5]) < 1.5) text = isTouch ? "tap — terminal" : "e — terminal";
-      else if (!isTouch && !pointerLocked) text = "click to look around";
+      else if (!isTouch && !pointerLocked) text = "click to look · m chart · f helm";
+      else if (!isTouch) text = "wasd walk · e use · m chart · f helm";
     } else if (state.mode === "chart") {
       text = state.chart.selected
-        ? state.chart.selected.code + " · " + CLASS_WORDS[state.chart.selected.cls]
-        : "tap a star";
+        ? state.chart.selected.code + " · " + CLASS_WORDS[state.chart.selected.cls] +
+          (isTouch ? "" : " · enter drive · m close")
+        : (isTouch ? "tap a star" : "click a star · m close");
     } else if (state.mode === "drive") {
-      text = "driving · " + state.drive.distance.toFixed(1) + " ly";
+      const d = state.drive, t = clamp(d.t, 0, 1);
+      if (t < 0.18) text = "aligning — vimana coefficient rising";
+      else if (t < 0.85) text = "vimana flight · " +
+        (d.distance * (1 - t)).toFixed(1) + " ly · lithium " +
+        Math.round(d.distance * 3 * t) + " g";
+      else text = "decelerating — " + d.target.code;
     } else if (state.mode === "helm" && state.orbit) {
-      text = "orbiting " + state.orbit.planet.code;
+      text = "orbiting " + state.orbit.planet.code + (isTouch ? "" : " · o leave · f stand");
+    } else if (state.mode === "helm" && !isTouch) {
+      text = "mouse steer · w/s thrust · b brake · o orbit · m chart · f stand";
     }
     el.textContent = text;
     el.hidden = !text;
