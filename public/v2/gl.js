@@ -218,14 +218,18 @@
     // vhs-adjacent softness — analog imperfections, clean and
     // precise, subtle, never at readability's expense (oz)
     const TFRAG = `#version 300 es
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
       precision mediump float;
+      #endif
       in vec2 vUV;
       uniform sampler2D uTex;
       uniform float uTime;
       out vec4 outColor;
       void main() {
         vec2 uv = vUV - 0.5;
-        uv *= 1.0 + dot(uv, uv) * 0.02; // slight barrel
+        uv *= 1.0 + dot(uv, uv) * 0.008; // slight barrel, gentler: resampling softens text
         uv += 0.5;
         // occasional tracking wobble, barely there
         uv.x += sin(uv.y * 60.0 + uTime * 7.0) * 0.00015 *
@@ -233,11 +237,14 @@
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
           outColor = vec4(0.0, 0.0, 0.0, 1.0); return;
         }
-        vec4 c = texture(uTex, uv);
+        // mip bias -1: at reading distance the panel minifies ~2x
+        // into trilinear mip ~1, which is most of the remaining
+        // softness; bias trades a little shimmer for crisp glyphs
+        vec4 c = texture(uTex, uv, -1.0);
         float scan = 0.975 + 0.025 * sin(uv.y * 900.0);
         vec2 d = vUV - 0.5;
         float vig = 1.0 - dot(d, d) * 0.3;
-        float glow = 1.0 + max(c.g - 0.55, 0.0) * 0.12;
+        float glow = 1.0 + max(c.g - 0.55, 0.0) * 0.06; // brightness only, no blur taps
         outColor = vec4(c.rgb * scan * vig * glow, 1.0);
       }`;
     const tprog = gl.createProgram();

@@ -53,20 +53,16 @@
       look: 100, sound: false, style: "drifter", depolarize: false,
       lithium: 120, internalLight: true },
     rawSaved);
-  // one-time bump: profiles saved when 270 was the default read
-  // blurry (oz dec 28); move them to 360 once, then respect choice
-  if (rawSaved.res === "270" && !rawSaved.resBumped360) saved.res = "360";
-  if (!saved.resBumped360) { saved.resBumped360 = true; store.save(); }
-  // screens read blurry until right in front (oz dec 28): bump
-  // 360 profiles to 480 on desktop once, then respect choice
-  if (rawSaved.res === "360" && !rawSaved.resBumped480 &&
-      window.innerWidth > 700) saved.res = "480";
-  if (!saved.resBumped480) { saved.resBumped480 = true; store.save(); }
-  // text still blurry at distance (oz dec 28): desktop default
-  // is native now; bump 480 profiles once, then respect choice
-  if (rawSaved.res === "480" && !rawSaved.resBumpedNative &&
-      window.innerWidth > 700) saved.res = "native";
-  if (!saved.resBumpedNative) { saved.resBumpedNative = true; store.save(); }
+  // text blur root cause hunt (oz dec 28): earlier bumps set
+  // their done-flag even on a narrow window where the bump
+  // itself was skipped, so a profile could stay at 480 forever
+  // while believing it had migrated to native. this bump only
+  // consumes its flag when it actually applies (or native is
+  // already set); a narrow first load leaves it pending.
+  if (window.innerWidth > 700 && !saved.resNativeV2) {
+    if (saved.res !== "native") saved.res = "native";
+    saved.resNativeV2 = true; store.save();
+  }
   saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
   if (typeof saved.internalLight !== "boolean") saved.internalLight = true;
   if (!saved.starId || !G.starById(saved.starId))
@@ -572,7 +568,7 @@
       // it and in front of it, doubling the panel into green bars.
       // wide landscape panels built into the wall (oz dec 28:
       // wider rather than taller, integrated not floating)
-      screen(b, e, P, -3.52, 1.85, 0, 2.6, 1.93, "-x", true); // left wall: window wall stays bare
+      screen(b, e, P, -3.52, 1.85, 0, 1.84, 1.93, "-x", true); // left wall: window wall stays bare
       // right wall trio spread along the wall, wide panels
       for (const z of [-1.95, 0, 1.95])
         screen(b, e, P, 3.52, 1.85, z, 1.63, 1.83, "x", true);
@@ -615,7 +611,9 @@
         // orb hangs above the eye line, small and warm: a gauge
         // you glance up at, not a sun in the sightline
         orb: { pos: [0, 2.28, 0], maxR: 0.42 },
-        console: { c: [-3.52 * S, 1.85 * SY, 0], w: 2.52 * S, h: 1.85 * SY, n: [1, 0, 0] },
+        // quad aspect must equal canvas aspect (8:3): at 2.52*S wide
+        // glyphs stretched 44% horizontally and smeared (oz dec 28)
+        console: { c: [-3.52 * S, 1.85 * SY, 0], w: 1.85 * SY * 8 / 3, h: 1.85 * SY, n: [1, 0, 0] },
         quads: [-1.95, 0, 1.95].map((z, i) => ({
           c: [3.52 * S, 1.85 * SY, z * S], w: 1.55 * S, h: 1.75 * SY, n: [-1, 0, 0],
           screen: i })), // goesnet / chart / planetary map, as manual
@@ -788,7 +786,7 @@
   // the original: gaze at a row, click/e to change it; tap a row on
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
-  consoleCanvas.width = 2560; consoleCanvas.height = 960;
+  consoleCanvas.width = 4096; consoleCanvas.height = 1536;
   const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0,
     flashRow: -1, flashUntil: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
@@ -814,21 +812,21 @@
   // terminal / chart / planetary map. one canvas each, labeled.
   const screenCanvases = [0, 1, 2].map(() => {
     const c = document.createElement("canvas");
-    c.width = 1920; c.height = 768; return c;
+    c.width = 2560; c.height = 1024; return c;
   });
   const chartCanvas = screenCanvases[1];
   const PHOS = [0.3, 1, 0.45]; // p4 phosphor, all terminals
   function screenBase(ctx, title, sub) {
     const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    // 1.5x backing store, logical layout stays 1280x512: glyphs
-    // rasterize finer, less glow-blur at reading distance
-    ctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    // 2x backing store, logical layout stays 1280x512, integer
+    // glyph raster sizes (oz dec 28 blur hunt)
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 1280, 512); // p4 phosphor on pure black
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "800 58px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 58px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(title, 40, 76);
-    ctx.font = "700 44px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 44px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(sub, 40, 132);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 156); ctx.lineTo(1240, 156); ctx.stroke();
@@ -837,7 +835,7 @@
   function drawGoesScreen() {
     const ctx = screenCanvases[0].getContext("2d");
     const { rgb } = screenBase(ctx, "goesnet", "guide terminal");
-    ctx.font = "700 46px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 46px BigBlueTerm, ui-monospace, monospace";
     const left = [
       "here: " + (state.star ? state.star.code : "—"),
       state.star ? CLASS_WORDS[state.star.cls] + " star" : "",
@@ -884,7 +882,7 @@
     ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy + 28); ctx.stroke();
     ctx.restore();
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 42px BigBlueTerm, ui-monospace, monospace";
     // list ends well above the footer: 5 rows at 46px spacing
     // from y=224, last baseline 408; footer below its divider
     const listed = planets.length > 5 ? 4 : planets.length;
@@ -894,10 +892,21 @@
       ctx.fillText("+ " + (planets.length - 4) + " more", 680, 224 + 4 * 46);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
-    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 42px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(statusWord() + " · capsule ready", 680, 492);
   }
-  function drawChartScreens() {
+  let chartScreensKey = "";
+  function drawChartScreens(force) {
+    // 2x canvases re-uploaded 2x/sec unconditionally would jank:
+    // only redraw/upload when content actually changes (the
+    // goesnet blink phase is part of the key)
+    const key = [state.star && state.star.id, saved.visited.length,
+      Math.round(saved.lithium), statusWord(), saved.depolarize,
+      saved.internalLight, saved.style,
+      state.system && state.system.planets.length,
+      Math.sin(state.time * 3) > 0].join("|");
+    if (!force && key === chartScreensKey) return;
+    chartScreensKey = key;
     drawGoesScreen(); drawLandingScreen();
     const ctx = chartCanvas.getContext("2d");
     const { P, rgb } = screenBase(ctx, "chart",
@@ -916,14 +925,14 @@
         ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.stroke(); }
       if ((here || labelled < 3) && Math.hypot(dx, dz) < 0.5) {
         ctx.fillStyle = rgb(P.screenText, 0.95);
-        ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
+        ctx.font = "400 42px BigBlueTerm, ui-monospace, monospace";
         ctx.fillText(st.code, x + 22, y + 14); labelled++;
       }
     }
     ctx.fillStyle = rgb(P.screenText);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
-    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 42px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
       statusWord() + " · e for chart", 40, 492);
     if (cabin && cabin.quads)
@@ -947,22 +956,31 @@
       [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
       spec.canvas || consoleCanvas);
   }
-  function drawConsole() {
+  let consoleKey = "";
+  function drawConsole(force) {
+    const rows0 = consoleRows();
+    const key = [con.page, con.sel, Math.round(saved.lithium),
+      statusWord(), state.star && state.star.code, saved.style,
+      rows0.map((r) => r.label + "=" + r.value).join(","),
+      state.time < con.flashUntil
+        ? (Math.sin(state.time * 26) > 0 ? "f1" : "f0") : ""].join("|");
+    if (!force && key === consoleKey) { con.dirty = false; return; }
+    consoleKey = key;
     // menu on glass, wide landscape panel: rows left, live
-    // overview right. canvas 2048x768 matches quad aspect
+    // overview right. canvas layout 2048x768 matches quad aspect
     // (2.67) so glyphs never stretch.
     const ctx = consoleCanvas.getContext("2d");
     const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.setTransform(1.25, 0, 0, 1.25, 0, 0); // finer raster, same layout
+    ctx.setTransform(2, 0, 0, 2, 0, 0); // 2x raster, same 2048x768 layout, integer glyph sizes
     ctx.clearRect(0, 0, 2048, 768);
     ctx.fillStyle = "#000"; // p4 phosphor on pure black
     ctx.fillRect(0, 0, 2048, 768);
     ctx.shadowBlur = 0;
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 80px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 80px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 64, 96);
-    ctx.font = "700 52px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 52px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
@@ -981,20 +999,25 @@
       const flash = flashing && i === con.flashRow;
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "800 " : "700 ") + "58px BigBlueTerm, ui-monospace, monospace";
+      ctx.font = "400 58px BigBlueTerm, ui-monospace, monospace"; // single-weight face: 700/800 was faux-bold smear
       ctx.fillText(row.label, 76, y);
       ctx.globalAlpha = 1;
     });
-    // info area right of the rows: values live here, never in box
+    // info area right of the rows: values live here, never in
+    // box. deduped: onboard devices' value IS the lithium line,
+    // flight control's value IS the status word (oz dec 28:
+    // "lithium 120g appears twice")
     const selRow = rows[con.sel];
-    ctx.font = "700 52px BigBlueTerm, ui-monospace, monospace";
-    ctx.fillText(selRow ? "▸ " + selRow.label : "", 1160, 252);
-    if (selRow && selRow.value) ctx.fillText(selRow.value, 1160, 322);
-    ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 1160, 442);
-    ctx.fillText(statusWord(), 1160, 512);
-    if (state.star) ctx.fillText(state.star.code, 1160, 582);
+    ctx.font = "400 52px BigBlueTerm, ui-monospace, monospace";
+    const info = [];
+    for (const ln of [selRow ? "▸ " + selRow.label : "",
+        selRow ? selRow.value : "",
+        "lithium " + Math.round(saved.lithium) + " g",
+        statusWord(), state.star ? state.star.code : ""])
+      if (ln && !info.includes(ln)) info.push(ln);
+    info.forEach((ln, i) => ctx.fillText(ln, 1160, 252 + i * 70));
     ctx.textAlign = "right";
-    ctx.font = "700 54px BigBlueTerm, ui-monospace, monospace";
+    ctx.font = "400 54px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1984, 716);
     ctx.textAlign = "left";
     con.dirty = false;
@@ -2299,7 +2322,7 @@
   // once it lands (first paint may use the monospace fallback)
   if (document.fonts && document.fonts.load)
     document.fonts.load('58px "BigBlueTerm"').then(() => {
-      drawConsole(); drawChartScreens();
+      drawConsole(true); drawChartScreens(true);
     }).catch(() => {});
   applyResolution();
   syncSoundButton();

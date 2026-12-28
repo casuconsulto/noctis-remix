@@ -1,6 +1,7 @@
 @font-face {
   font-family: "BigBlueTerm";
   src: url("BigBlueTerm.woff2") format("woff2");
+  font-weight: 400; /* single-weight face: bold requests smear */
   font-display: swap;
 }
 /* visual styles: hud palette follows the cabin style.
@@ -47,6 +48,7 @@ html, body {
   font-family: var(--font);
   color: var(--ink); -webkit-user-select: none; user-select: none;
   touch-action: none; overscroll-behavior: none;
+  font-synthesis: none; /* never faux-bold BigBlueTerm */
 }
 #view {
   position: fixed; inset: 0; width: 100%; height: 100%;
@@ -61,7 +63,7 @@ html, body {
   font-size: 11px; letter-spacing: 0.04em; color: var(--label);
   text-shadow: 0 1px 3px var(--shadow), 0 0 6px var(--shadow); white-space: nowrap;
 }
-.label.selected { color: var(--label-sel); font-weight: bold; }
+.label.selected { color: var(--label-sel); }
 .label .shape { margin-right: 0.35em; }
 #reticle {
   position: fixed; left: 50%; top: 50%; width: 6px; height: 6px;
