@@ -337,12 +337,12 @@
     const cols = Math.max(4, Math.round(hw * 2 / 0.575));
     for (let i = 0; i < cols; i++)
       b.box([-hw + (i + 0.5) * (hw * 2 / cols), -0.03, midZ],
-        [hw / cols - 0.012, 0.03, depth / 2], i % 2 ? P.floorA : P.floorB);
+        [hw / cols + 0.01, 0.03, depth / 2 + 0.12], i % 2 ? P.floorA : P.floorB);
     // ceiling: hull panels between solid beams
     const rows = Math.max(3, Math.round(depth / 1.5));
     for (let i = 0; i < rows; i++) {
       const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
-      hull.box([0, h, (z0 + z1) / 2], [hw, 0.05, (z1 - z0) / 2 - 0.05], P.wallDark);
+      hull.box([0, h, (z0 + z1) / 2], [hw + 0.12, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
       if (i > 0) b.box([0, h - 0.09, z0], [hw, 0.07, 0.07], P.trim);
     }
     e.box([0, h - 0.06, midZ], [0.14, 0.02, depth * 0.36], P.light);
@@ -351,9 +351,9 @@
       for (let i = 0; i < rows; i++) {
         const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
         hull.box([side * (hw + 0.06), h / 2, (z0 + z1) / 2],
-          [0.06, h / 2, (z1 - z0) / 2 - 0.05], P.wall);
+          [0.06, h / 2 + 0.06, (z1 - z0) / 2 + 0.01], P.wall);
         hull.box([side * (hw + 0.06), h * 0.72, (z0 + z1) / 2],
-          [0.065, 0.03, (z1 - z0) / 2 - 0.05], P.wallDark);
+          [0.065, 0.03, (z1 - z0) / 2 + 0.01], P.wallDark);
         if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.05, h / 2, 0.05], P.frame);
       }
       b.box([side * (hw - 0.02), 0.5, midZ], [0.04, 0.05, depth / 2], P.trim);
@@ -362,9 +362,10 @@
     // back wall panels + door outline
     const bcols = Math.max(3, Math.round(hw * 2 / 1.4));
     for (let i = 0; i < bcols; i++) {
-      const x0 = -hw + i * hw * 2 / bcols, x1 = -hw + (i + 1) * hw * 2 / bcols;
+      const bw = hw + 0.12;
+      const x0 = -bw + i * bw * 2 / bcols, x1 = -bw + (i + 1) * bw * 2 / bcols;
       hull.box([(x0 + x1) / 2, h / 2, back + 0.06],
-        [(x1 - x0) / 2 - 0.05, h / 2, 0.06], P.wall);
+        [(x1 - x0) / 2 + 0.01, h / 2 + 0.06, 0.06], P.wall);
       if (i > 0) b.box([x0, h / 2, back - 0.02], [0.05, h / 2, 0.05], P.frame);
     }
     b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
@@ -372,14 +373,14 @@
     e.box([(o.doorX || -hw + 0.8) + 0.34, 1.05, back - 0.07], [0.03, 0.03, 0.02], P.screenText);
     // front wall around the window opening
     const w = o.win;
-    hull.box([(-hw + w.x0) / 2, h / 2, front - 0.06],
-      [(w.x0 + hw) / 2, h / 2, 0.06], P.wall);
-    hull.box([(hw + w.x1) / 2, h / 2, front - 0.06],
-      [(hw - w.x1) / 2, h / 2, 0.06], P.wall);
-    hull.box([(w.x0 + w.x1) / 2, w.y0 / 2, front - 0.06],
-      [(w.x1 - w.x0) / 2, w.y0 / 2, 0.06], P.wall);
-    hull.box([(w.x0 + w.x1) / 2, (h + w.y1) / 2, front - 0.06],
-      [(w.x1 - w.x0) / 2, (h - w.y1) / 2, 0.06], P.wall);
+    hull.box([(-hw - 0.12 + w.x0) / 2, h / 2, front - 0.06],
+      [(w.x0 + hw + 0.12) / 2, h / 2 + 0.06, 0.06], P.wall);
+    hull.box([(hw + 0.12 + w.x1) / 2, h / 2, front - 0.06],
+      [(hw + 0.12 - w.x1) / 2, h / 2 + 0.06, 0.06], P.wall);
+    hull.box([(w.x0 + w.x1) / 2, (w.y0 - 0.12) / 2, front - 0.06],
+      [(w.x1 - w.x0) / 2, (w.y0 + 0.12) / 2, 0.06], P.wall);
+    hull.box([(w.x0 + w.x1) / 2, (h + 0.12 + w.y1) / 2, front - 0.06],
+      [(w.x1 - w.x0) / 2, (h + 0.12 - w.y1) / 2, 0.06], P.wall);
     // window frame + mullions
     b.box([w.x0, (w.y0 + w.y1) / 2, front + 0.02], [0.05, (w.y1 - w.y0) / 2, 0.05], P.frame);
     b.box([w.x1, (w.y0 + w.y1) / 2, front + 0.02], [0.05, (w.y1 - w.y0) / 2, 0.05], P.frame);
@@ -440,49 +441,65 @@
     // the original drifter, from the study: spacious station room,
     // capsule dome center, main display front, right-wall screens.
     drifter(P) {
+      // proportions from the source (1000 units = 1m here): walk box
+      // 6.2 x 5.5, hull ~6.45 x 6.15, capsule domes radius 1.8
+      // (58% of room width) at room center, right-wall screens
+      // 0.75 x 0.51 in a row. the domes are glass roof + floor bowl
+      // you live around/over, not a solid obstacle at eye height —
+      // that was our cramp. contract: proportions/layout; mechanism
+      // (ribbed glass bands, window in front wall) is ours.
       const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
-      shell(b, hull, e, P, { hw: 3.0, front: -3.8, back: 3.2, height: 3.1,
-        win: { x0: -1.7, x1: 1.7, y0: 1.55, y1: 2.75 }, mullions: 2, doorX: 2.1 });
-      // landing capsule in the middle of the room: base bowl + dome
-      b.cylinder([0, 0, 0.1], 1.18, 1.05, 0.5, 18, P.wallDark, P.trim);
-      b.cylinder([0, 0.5, 0.1], 1.05, 0.92, 0.35, 18, P.frame, P.trim);
-      e.cylinder([0, 0.85, 0.1], 0.94, 0.94, 0.05, 18, P.screenText);
+      shell(b, hull, e, P, { hw: 3.25, front: -3.1, back: 3.05, height: 3.4,
+        win: { x0: -2.2, x1: 2.2, y0: 1.65, y1: 3.0 }, mullions: 2, doorX: 2.4 });
+      // landing capsule: floor bowl + glass dome overhead, center
+      b.cylinder([0, 0, 0], 1.8, 1.8, 0.16, 36, P.wallDark, P.frame);
+      b.cylinder([0, 0.16, 0], 1.55, 1.55, 0.05, 36, P.frame, P.wallDark);
+      e.cylinder([0, 0.2, 0], 1.82, 1.82, 0.04, 36, P.screenText);
       const dome = new L.Builder();
-      dome.sphere([0, 0.82, 0.1], 0.92, 8, 18,
-        (lat) => lat > 0.5 ? [0.1, 0.16, 0.18] : [0.16, 0.24, 0.26]);
-      // keep only the upper dome by discarding below-equator faces
+      dome.sphere([0, 1.6, 0], 1.8, 12, 36, () => [0.14, 0.22, 0.24]);
+      // keep rib bands + meridian ribs only: glass you see through,
+      // structure you can read. equator ring sits at eye height but
+      // is a band, not a wall.
       for (let i = 0; i < dome.data.length; i += 27) {
         const ys = [dome.data[i+1], dome.data[i+10], dome.data[i+19]];
-        if (Math.min(...ys) < 0.8) continue;
+        const xs = [dome.data[i], dome.data[i+9], dome.data[i+18]];
+        const zs = [dome.data[i+2], dome.data[i+11], dome.data[i+20]];
+        const ay = (ys[0] + ys[1] + ys[2]) / 3;
+        if (ay < 1.58) continue;
+        const ang = Math.atan2((zs[0]+zs[1]+zs[2]) / 3, (xs[0]+xs[1]+xs[2]) / 3);
+        const rib = Math.abs(Math.sin(ang * 9)) < 0.16;
+        const band = Math.abs(ay - 1.66) < 0.09 || Math.abs(ay - 2.55) < 0.09 ||
+          ay > 3.28;
+        if (!rib && !band) continue;
         for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
-      // main display: the whole front wall below the window
-      screen(b, e, P, -0.85, 0.95, -3.72, 2.6, 1.0, "z");
-      screen(b, e, P, 1.55, 0.95, -3.72, 1.7, 1.0, "z");
-      b.box([0, 0.32, -3.55], [2.2, 0.32, 0.25], P.wallDark);
-      keysRow(e, P, 0, 0.66, -3.5, 16, false);
+      // main display: front wall below the window, gaze station
+      screen(b, e, P, -1.15, 0.92, -3.02, 3.1, 1.05, "z");
+      screen(b, e, P, 1.8, 0.92, -3.02, 1.8, 1.05, "z");
+      b.box([0, 0.28, -2.82], [2.5, 0.28, 0.22], P.wallDark);
+      keysRow(e, P, 0, 0.58, -2.78, 18, false);
       // right wall: three screens in a row, front to rear
-      screen(b, e, P, 2.92, 1.7, -2.2, 1.15, 0.85, "x");
-      screen(b, e, P, 2.92, 1.7, -0.75, 1.15, 0.85, "x");
-      screen(b, e, P, 2.92, 1.7, 0.7, 1.15, 0.85, "x");
-      e.box([2.88, 2.18, -0.75], [0.02, 0.03, 0.6], P.screenText); // lit frame, active screen
+      // (source 0.75 x 0.51, scaled 1.4x for legibility, ratio kept)
+      screen(b, e, P, 3.17, 1.95, -1.55, 1.05, 0.71, "x");
+      screen(b, e, P, 3.17, 1.95, -0.42, 1.05, 0.71, "x");
+      screen(b, e, P, 3.17, 1.95, 0.71, 1.05, 0.71, "x");
+      e.box([3.13, 2.36, -0.42], [0.02, 0.03, 0.55], P.screenText);
       // left wall: canisters, conduit, storage — airy, not crowded
       for (let i = 0; i < 3; i++)
-        b.cylinder([-2.7, 0, 1.2 + i * 0.55], 0.13, 0.13, 0.95, 10,
+        b.cylinder([-2.95, 0, 1.3 + i * 0.55], 0.13, 0.13, 0.95, 10,
           [0.48, 0.52, 0.5], P.trim);
-      b.box([-2.92, 2.3, -0.6], [0.05, 0.06, 2.4], P.frame);
-      b.box([-2.85, 1.7, -1.8], [0.12, 0.5, 0.8], P.wallDark);
-      e.box([-2.78, 1.85, -1.8], [0.02, 0.04, 0.04], P.screenText);
-      e.box([-2.78, 1.68, -1.8], [0.02, 0.04, 0.04], [0.85, 0.65, 0.35]);
-      b.cylinder([-1.45, 1.55, -3.62], 0.07, 0.07, 0.22, 10, [0.5, 0.52, 0.5], P.trim);
-      return { b, hull, e, bounds: { x: 2.65, z0: -3.35, z1: 2.85 },
-        solids: [[0, 0.1, 1.35], [0, -3.55, 0.9]],
-        spawn: [0, 1.62, 2.2], helmEye: [0, 1.78, -2.95],
-        holo: [0, 2.05, 0.1],
+      b.box([-3.17, 2.55, -0.6], [0.05, 0.06, 2.4], P.frame);
+      b.box([-3.1, 1.85, -1.9], [0.12, 0.5, 0.8], P.wallDark);
+      e.box([-3.03, 2.0, -1.9], [0.02, 0.04, 0.04], P.screenText);
+      e.box([-3.03, 1.83, -1.9], [0.02, 0.04, 0.04], [0.85, 0.65, 0.35]);
+      return { b, hull, e, bounds: { x: 3.0, z0: -2.75, z1: 2.7 },
+        solids: [[0, -2.82, 0.85]],
+        spawn: [0, 1.62, 2.55], helmEye: [0, 1.72, -2.5],
+        holo: [0, 1.3, 0],
         stations: [
-          { id: "terminal", label: "main display", pos: [0, 1.2, -3.4], r: 1.9 },
-          { id: "chart", label: "chart screen", pos: [2.6, 1.7, -0.75], r: 1.6 },
-          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.7], r: 1.25 },
+          { id: "terminal", label: "main display", pos: [0, 1.2, -2.75], r: 2.0 },
+          { id: "chart", label: "chart screen", pos: [2.85, 1.9, -0.42], r: 1.7 },
+          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.3], r: 1.35 },
         ] };
     },
     // house room: domestic arrangement — rug zone, sofa, shelf wall,
@@ -1068,7 +1085,11 @@
   // ---------- render ----------
   function vpMatrix(eye, yaw, pitch, roll, fov, near, far) {
     const aspect = canvas.width / Math.max(canvas.height, 1);
-    return L.mul(L.perspective(fov, aspect, near, far),
+    // portrait: widen vertical fov so horizontal doesn't tunnel
+    // (390x844 was ~31deg across; this lands ~55deg, capped)
+    const fovy = aspect >= 1 ? fov
+      : Math.min(1.85, 2 * Math.atan(Math.tan(fov / 2) / Math.pow(aspect, 0.85)));
+    return L.mul(L.perspective(fovy, aspect, near, far),
       L.viewFrom(eye, yaw, pitch, roll));
   }
   function project(vp, point) {
