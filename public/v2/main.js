@@ -49,13 +49,19 @@
   };
   const rawSaved = store.load();
   const saved = Object.assign(
-    { starId: null, visited: [], res: "360", look: 100, sound: false, style: "drifter", depolarize: false,
+    { starId: null, visited: [], res: window.innerWidth > 700 ? "480" : "360",
+      look: 100, sound: false, style: "drifter", depolarize: false,
       lithium: 120, internalLight: true },
     rawSaved);
   // one-time bump: profiles saved when 270 was the default read
   // blurry (oz dec 28); move them to 360 once, then respect choice
   if (rawSaved.res === "270" && !rawSaved.resBumped360) saved.res = "360";
   if (!saved.resBumped360) { saved.resBumped360 = true; store.save(); }
+  // screens read blurry until right in front (oz dec 28): bump
+  // 360 profiles to 480 on desktop once, then respect choice
+  if (rawSaved.res === "360" && !rawSaved.resBumped480 &&
+      window.innerWidth > 700) saved.res = "480";
+  if (!saved.resBumped480) { saved.resBumped480 = true; store.save(); }
   saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
   if (typeof saved.internalLight !== "boolean") saved.internalLight = true;
   if (!saved.starId || !G.starById(saved.starId))
@@ -425,9 +431,29 @@
   // glyph bars may sit under/over it (z-fighting green bars).
   function screen(b, e, P, x, y, z, wdt, hgt, face, bare) {
     const t = 0.04;
+    if (bare) {
+      // panel built into the wall, not floating over it (oz dec
+      // 28): dark recess in the wall plane, thin molding frame
+      // flush around it, quad sits just proud of the recess.
+      const m = 0.05; // molding width
+      if (face === "z") {
+        b.box([x, y, z - 0.012], [wdt / 2, hgt / 2, 0.012], P.wallDark);
+        b.box([x, y + hgt / 2 + m / 2, z], [wdt / 2 + m, m / 2, 0.015], P.frame);
+        b.box([x, y - hgt / 2 - m / 2, z], [wdt / 2 + m, m / 2, 0.015], P.frame);
+        b.box([x - wdt / 2 - m / 2, y, z], [m / 2, hgt / 2, 0.015], P.frame);
+        b.box([x + wdt / 2 + m / 2, y, z], [m / 2, hgt / 2, 0.015], P.frame);
+      } else {
+        const s = face === "x" ? 1 : -1;
+        b.box([x + s * 0.012, y, z], [0.012, hgt / 2, wdt / 2], P.wallDark);
+        b.box([x, y + hgt / 2 + m / 2, z], [0.015, m / 2, wdt / 2 + m], P.frame);
+        b.box([x, y - hgt / 2 - m / 2, z], [0.015, m / 2, wdt / 2 + m], P.frame);
+        b.box([x, y, z - wdt / 2 - m / 2], [0.015, hgt / 2, m / 2], P.frame);
+        b.box([x, y, z + wdt / 2 + m / 2], [0.015, hgt / 2, m / 2], P.frame);
+      }
+      return;
+    }
     if (face === "z") {
       b.box([x, y, z], [wdt / 2 + 0.04, hgt / 2 + 0.04, t], P.frame);
-      if (bare) return;
       e.box([x, y, z + t], [wdt / 2, hgt / 2, 0.015], P.screen);
       for (let i = 0; i < 5; i++)
         e.box([x - wdt * 0.18 + (i % 2) * wdt * 0.2, y + hgt * 0.3 - i * hgt * 0.15, z + t + 0.02],
@@ -435,7 +461,6 @@
     } else {
       const s = face === "x" ? 1 : -1;
       b.box([x, y, z], [t, hgt / 2 + 0.04, wdt / 2 + 0.04], P.frame);
-      if (bare) return;
       e.box([x - s * t, y, z], [0.015, hgt / 2, wdt / 2], P.screen);
       for (let i = 0; i < 5; i++)
         e.box([x - s * (t + 0.02), y + hgt * 0.3 - i * hgt * 0.15,
@@ -540,12 +565,13 @@
       // frame bezel only — the console quad at z=-3.02 is the one
       // display plane; the old emissive face/bars sat offset from
       // it and in front of it, doubling the panel into green bars.
-      b.box([-1.15, 1.7, -3.06], [0.78, 1.3, 0.03], P.frame); // tall panel, most of wall height
-      // right wall trio beside capsule, source size/positions.
-      // bare bezels: readable chart quads carry their content
-      for (const z of [-1.17, -0.36, 0.46])
-        screen(b, e, P, 3.5, 1.7, z, 0.75, 2.6, "x", true); // tall built-in panels
-      b.box([3.44, 3.05, -0.78], [0.05, 0.07, 0.09], P.frame); // lamp housing, above panels
+      // wide landscape panels built into the wall (oz dec 28:
+      // wider rather than taller, integrated not floating)
+      screen(b, e, P, -0.85, 1.85, -3.08, 1.84, 1.93, "z", true);
+      // right wall trio spread along the wall, wide panels
+      for (const z of [-1.95, 0, 1.95])
+        screen(b, e, P, 3.52, 1.85, z, 1.63, 1.83, "x", true);
+      b.box([3.44, 2.95, 0], [0.05, 0.07, 0.09], P.frame); // lamp housing, above panels
       // detail density so the big room reads as a lived-in ship,
       // not a bare hangar: subdivision mosaic on the empty walls,
       // ceiling beams, floor inlay, warm light strips
@@ -563,7 +589,7 @@
             mosaic[(i + r + 1) % 3]);
       }
       // right wall mosaic only clear of the chart screens
-      for (const z of [-2.55, 1.85, 2.7]) for (let r = 0; r < 3; r++)
+      for (const z of [-2.95, 2.95]) for (let r = 0; r < 3; r++)
         b.box([3.51, 0.58 + r * 1.12, z], [0.012, 0.53, 0.4],
           mosaic[r % 3]);
       for (const z of [-2.2, 2.2]) // ceiling beams, clear of the dome
@@ -589,7 +615,7 @@
       // wall panels + vents at human height, both side walls
       for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
         const z = -2.4 + i * 1.2;
-        if (side > 0 && z > -2.0 && z < 1.9) continue; // screens live here; no slab over them
+        if (side > 0) continue; // right wall is the trio panels now
         b.box([side * 3.5, 1.2, z], [0.02, 0.5, 0.5], P.wallDark);
         b.box([side * 3.48, 1.2, z], [0.012, 0.42, 0.42], P.wall);
         for (let v = 0; v < 4; v++)
@@ -652,16 +678,16 @@
         // orb hangs above the eye line, small and warm: a gauge
         // you glance up at, not a sun in the sightline
         orb: { pos: [0, 2.28, 0], maxR: 0.42 },
-        console: { c: [-1.15 * S, 1.7 * SY, -3.02 * S], w: 1.53 * S, h: 2.45 * SY, n: [0, 0, 1] },
-        quads: [-1.17, -0.36, 0.46].map((z, i) => ({
-          c: [3.46 * S, 1.7 * SY, z * S], w: 0.75 * S, h: 2.45 * SY, n: [-1, 0, 0],
+        console: { c: [-0.85 * S, 1.85 * SY, -3.08 * S], w: 1.76 * S, h: 1.85 * SY, n: [0, 0, 1] },
+        quads: [-1.95, 0, 1.95].map((z, i) => ({
+          c: [3.52 * S, 1.85 * SY, z * S], w: 1.55 * S, h: 1.75 * SY, n: [-1, 0, 0],
           screen: i })), // goesnet / chart / planetary map, as manual
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
-          { id: "terminal", label: "main display", pos: [-1.15 * S, 1.62, -2.9 * S], r: 2.2 * S },
-          { id: "chart", label: "chart screen", pos: [7.1, 1.62, -0.36 * S], r: 3.6,
-            lamp: [3.4 * S, 3.05 * SY, -0.78 * S] },
+          { id: "terminal", label: "main display", pos: [-0.85 * S, 1.62, -2.9 * S], r: 2.2 * S },
+          { id: "chart", label: "chart screen", pos: [7.1, 1.62, 0], r: 3.6,
+            lamp: [3.4 * S, 2.95 * SY, 0] },
           { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
         ] };
     },
@@ -683,7 +709,7 @@
       // desk terminal, right wall
       b.box([1.95, 0.45, -1.5], [0.35, 0.45, 0.75], P.wallDark);
       b.box([1.95, 0.93, -1.5], [0.4, 0.04, 0.8], P.trim);
-      screen(b, e, P, 2.14, 1.42, -1.5, 1.1, 0.85, "x", true);
+      screen(b, e, P, 2.14, 1.42, -1.5, 1.73, 0.7, "x", true);
       b.box([1.78, 0.98, -1.5], [0.16, 0.025, 0.5], P.frame);
       seat(b, P, 1.45, -1.5);
       // chart table, left wall
@@ -715,7 +741,7 @@
           [0.7, 2.3, 0.85], [-1.9, 1.2, 0.6]],
         spawn: [0, 1.62, 1.4], helmEye: [0, 1.62, -2.3],
         holo: [-1.55, 1.32, -0.7],
-        console: { c: [2.095, 1.42, -1.5], w: 1.275, h: 0.85, n: [-1, 0, 0] },
+        console: { c: [2.14, 1.42, -1.5], w: 1.65, h: 0.62, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5, lamp: [-1.55, 1.62, -0.7] },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
@@ -734,11 +760,11 @@
       keysRow(e, P, 0, 1.16, -3.05, 9, false);
       screen(b, e, P, 0, 1.45, -3.5, 1.5, 0.45, "z");
       // chart: one big wall screen, left
-      screen(b, e, P, -2.72, 1.5, -0.6, 1.7, 2.2, "x", true);
+      screen(b, e, P, -2.72, 1.5, -0.6, 2.58, 1.08, "x", true);
       b.box([-2.5, 0.45, -0.6], [0.25, 0.45, 1.1], P.wallDark);
       // terminal pillar, right-rear
       b.cylinder([2.25, 0, 1.6], 0.3, 0.24, 1.05, 14, P.wallDark, P.trim);
-      screen(b, e, P, 2.45, 1.65, 1.6, 0.95, 0.75, "x", true);
+      screen(b, e, P, 2.45, 1.65, 1.6, 1.68, 0.68, "x", true);
       // bench + stools + storage cubes along the back
       b.box([-0.6, 0.5, 2.55], [1.6, 0.06, 0.45], P.trim);
       b.box([-2.05, 0.25, 2.55], [0.08, 0.25, 0.4], P.wallDark);
@@ -759,8 +785,8 @@
           [-0.6, 2.55, 0.8]],
         spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
         holo: [-2.15, 1.75, -0.6],
-        console: { c: [2.405, 1.65, 1.6], w: 1.125, h: 0.75, n: [-1, 0, 0] },
-        quads: [{ c: [-2.66, 1.5, -0.6], w: 1.7, h: 2.05, n: [1, 0, 0] }],
+        console: { c: [2.45, 1.65, 1.6], w: 1.6, h: 0.6, n: [-1, 0, 0] },
+        quads: [{ c: [-2.72, 1.5, -0.6], w: 2.5, h: 1.0, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7, lamp: [-2.62, 2.48, -1.85] },
           { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
@@ -788,9 +814,9 @@
       seat(b, P, 0, -1.75, true);
       // side pods: chart left, terminal right, angled screens
       b.box([-1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
-      screen(b, e, P, -1.82, 1.35, -0.9, 1.25, 1.7, "-x", true);
+      screen(b, e, P, -1.82, 1.35, -0.9, 1.83, 0.78, "-x", true);
       b.box([1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
-      screen(b, e, P, 1.82, 1.55, -0.9, 1.25, 0.9, "x", true);
+      screen(b, e, P, 1.82, 1.55, -0.9, 1.68, 0.68, "x", true);
       keysRow(e, P, -1.5, 1.02, -0.9, 5, true);
       keysRow(e, P, 1.5, 1.02, -0.9, 5, true);
       // rear cabinet: big screen + neon shelf
@@ -810,8 +836,8 @@
           [0.6, 2.15, 0.8], [0, -2.55, 0.8]],
         spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
         holo: [-1.35, 1.55, -0.9],
-        console: { c: [1.775, 1.55, -0.9], w: 1.35, h: 0.9, n: [-1, 0, 0] },
-        quads: [{ c: [-1.76, 1.35, -0.9], w: 1.25, h: 1.55, n: [1, 0, 0] }],
+        console: { c: [1.82, 1.55, -0.9], w: 1.6, h: 0.6, n: [-1, 0, 0] },
+        quads: [{ c: [-1.82, 1.35, -0.9], w: 1.75, h: 0.7, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4, lamp: [-1.72, 2.08, -1.58] },
           { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
@@ -825,11 +851,11 @@
   // the original: gaze at a row, click/e to change it; tap a row on
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
-  consoleCanvas.width = 1536; consoleCanvas.height = 1024;
+  consoleCanvas.width = 2048; consoleCanvas.height = 768;
   const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0,
     flashRow: -1, flashUntil: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
-  const RES_ORDER = ["180", "270", "360", "native"];
+  const RES_ORDER = ["180", "270", "360", "480", "native"];
   function consoleRows() {
     if (con.page === "prefs") return [
       { label: "cabin style", value: theme().label, act: "style" },
@@ -851,71 +877,71 @@
   // terminal / chart / planetary map. one canvas each, labeled.
   const screenCanvases = [0, 1, 2].map(() => {
     const c = document.createElement("canvas");
-    c.width = 768; c.height = 1024; return c;
+    c.width = 1280; c.height = 512; return c;
   });
   const chartCanvas = screenCanvases[1];
+  const PHOS = [0.3, 1, 0.45]; // p4 phosphor, all terminals
   function screenBase(ctx, title, sub) {
-    const P = theme().pal;
+    const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, 768, 1024);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 1280, 512); // p4 phosphor on pure black
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 52px ui-monospace, monospace";
-    ctx.fillText(title, 36, 74);
-    ctx.font = "600 40px ui-monospace, monospace";
-    ctx.fillText(sub, 36, 130);
+    ctx.font = "700 58px ui-monospace, monospace";
+    ctx.fillText(title, 40, 76);
+    ctx.font = "600 44px ui-monospace, monospace";
+    ctx.fillText(sub, 40, 132);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(36, 158); ctx.lineTo(732, 158); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(40, 156); ctx.lineTo(1240, 156); ctx.stroke();
     return { P, rgb };
   }
   function drawGoesScreen() {
     const ctx = screenCanvases[0].getContext("2d");
     const { rgb } = screenBase(ctx, "goesnet", "guide terminal");
-    ctx.font = "600 42px ui-monospace, monospace";
-    const lines = [
+    ctx.font = "600 46px ui-monospace, monospace";
+    const left = [
       "here: " + (state.star ? state.star.code : "—"),
       state.star ? CLASS_WORDS[state.star.cls] + " star" : "",
       "visited: " + saved.visited.length + " stars",
       "lithium: " + Math.round(saved.lithium) + " g",
-      "",
+    ];
+    const right = [
       "guide entries live",
       "in your notebook;",
       "publishing comes",
-      "with the terminal",
-      "graft.",
-      "",
-      "> " + (Math.sin(state.time * 3) > 0 ? "_" : " "),
+      "with the terminal graft.",
     ];
-    lines.forEach((ln, i) => ctx.fillText(ln, 36, 240 + i * 62));
+    left.forEach((ln, i) => ctx.fillText(ln, 40, 232 + i * 66));
+    right.forEach((ln, i) => ctx.fillText(ln, 680, 232 + i * 66));
+    ctx.fillText("> " + (Math.sin(state.time * 3) > 0 ? "_" : " "), 40, 486);
   }
   function drawLandingScreen() {
     const ctx = screenCanvases[2].getContext("2d");
     const { P, rgb } = screenBase(ctx, "planetary map",
       state.star ? state.star.code : "—");
-    // system map: star center, orbit rings, planet dots
-    const cx = 384, cy = 430;
+    const cx = 320, cy = 336;
     ctx.fillStyle = state.star ? rgb(tint(state.star.color)) : "#ffe9a8";
-    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, 15, 0, 7); ctx.fill();
     const planets = state.system ? state.system.planets : [];
     planets.forEach((pl, i) => {
-      const r = 46 + i * 34;
+      const r = 34 + i * 24;
       ctx.strokeStyle = rgb(P.screenText, 0.22); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
       const a = i * 2.4 + state.time * 0.01;
       ctx.fillStyle = rgb(tint(pl.palette ? pl.palette.base : [0.7,0.7,0.7]));
       ctx.beginPath();
       ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r,
-        pl.kind === "giant" ? 13 : 9, 0, 7); ctx.fill();
+        pl.kind === "giant" ? 12 : 8, 0, 7); ctx.fill();
     });
     ctx.strokeStyle = rgb(P.screenText, 0.6); ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(cx - 30, cy); ctx.lineTo(cx + 30, cy);
-    ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy + 30); ctx.stroke();
+    ctx.moveTo(cx - 28, cy); ctx.lineTo(cx + 28, cy);
+    ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy + 28); ctx.stroke();
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 40px ui-monospace, monospace";
-    planets.slice(0, 6).forEach((pl, i) =>
-      ctx.fillText(pl.code + "  " + pl.kind, 36, 800 + i * 42));
-    ctx.font = "700 40px ui-monospace, monospace";
-    ctx.fillText(statusWord() + " · capsule ready", 36, 990);
+    ctx.font = "600 44px ui-monospace, monospace";
+    planets.slice(0, 5).forEach((pl, i) =>
+      ctx.fillText(pl.code + "  " + pl.kind, 680, 232 + i * 56));
+    ctx.font = "700 44px ui-monospace, monospace";
+    ctx.fillText(statusWord() + " · capsule ready", 680, 486);
   }
   function drawChartScreens() {
     drawGoesScreen(); drawLandingScreen();
@@ -927,23 +953,23 @@
     for (const st of stars) {
       if (!state.star) break;
       const dx = (st.pos[0] - state.star.pos[0]) / 62, dz = (st.pos[2] - state.star.pos[2]) / 62;
-      const x = 384 + dx * 330, y = 540 + dz * 360;
-      if (x < 16 || x > 752 || y < 180 || y > 900) continue;
+      const x = 640 + dx * 560, y = 336 + dz * 150;
+      if (x < 24 || x > 1256 || y < 176 || y > 470) continue;
       const here = st.id === state.star.id;
       ctx.fillStyle = here ? "#ffe9a8" : rgb(tint(st.color));
-      ctx.beginPath(); ctx.arc(x, y, here ? 12 : 8, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, here ? 13 : 9, 0, 7); ctx.fill();
       if (here) { ctx.strokeStyle = "#ffe9a8"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.stroke(); }
       if ((here || labelled < 3) && Math.hypot(dx, dz) < 0.5) {
         ctx.fillStyle = rgb(P.screenText, 0.95);
-        ctx.font = "700 38px ui-monospace, monospace";
-        ctx.fillText(st.code, x + 20, y + 13); labelled++;
+        ctx.font = "700 42px ui-monospace, monospace";
+        ctx.fillText(st.code, x + 22, y + 14); labelled++;
       }
     }
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 42px ui-monospace, monospace";
-    ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 36, 962);
-    ctx.fillText(statusWord() + " · e for chart", 36, 1012);
+    ctx.font = "700 46px ui-monospace, monospace";
+    ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
+      statusWord() + " · e for chart", 40, 486);
     if (cabin && cabin.quads)
       for (const q of cabin.quads) renderer.updateTexture(q);
   }
@@ -955,7 +981,7 @@
     // x=3.46 pre-scale), so depth-fighting dithered the screen
     // into a checker pattern, half behind the wall (oz dec 28)
     spec = Object.assign({}, spec,
-      { c: spec.c.map((v, i) => v + n[i] * 0.07) });
+      { c: spec.c.map((v, i) => v + n[i] * 0.015) });
     const right = [n[2], 0, -n[0]]; // up x normal, screen-right
     const corner = (sx, sy) => [
       spec.c[0] + right[0] * sx * spec.w / 2,
@@ -966,68 +992,54 @@
       spec.canvas || consoleCanvas);
   }
   function drawConsole() {
-    // menu on glass: text floats on the front window with space
-    // behind it — boxed highlight, chosen row flashes, live
-    // overview under the commands, corner abbreviation. canvas
-    // 1536x1024 matches the quad aspect (1.5) so glyphs are
-    // never stretched; rows are 98px apart under a 64px font,
-    // so lines cannot overlap.
+    // menu on glass, wide landscape panel: rows left, live
+    // overview right. canvas 2048x768 matches quad aspect
+    // (2.67) so glyphs never stretch.
     const ctx = consoleCanvas.getContext("2d");
-    const P = theme().pal;
+    const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.clearRect(0, 0, 1536, 1024);
-    ctx.fillStyle = rgb(P.screen, 0.82); // glass tint, dark enough that text reads at spawn
-    ctx.fillRect(0, 0, 1536, 1024);
-    ctx.shadowBlur = 0; // glow smears glyphs at low render height
+    ctx.clearRect(0, 0, 2048, 768);
+    ctx.fillStyle = "#000"; // p4 phosphor on pure black
+    ctx.fillRect(0, 0, 2048, 768);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 84px ui-monospace, monospace";
-    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 72, 104);
-    ctx.font = "600 50px ui-monospace, monospace";
-    ctx.globalAlpha = 1;
+    ctx.font = "700 80px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 64, 96);
+    ctx.font = "600 52px ui-monospace, monospace";
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
-        " planets · " + statusWord(), 72, 172);
-    ctx.globalAlpha = 1;
+        " planets · " + statusWord(), 64, 164);
     const rows = consoleRows();
     const flashing = state.time < con.flashUntil;
     rows.forEach((row, i) => {
-      const y = 268 + i * 98;
-      const hot = i === con.sel; // one selection: prompt, highlight, enter agree
-      if (hot) { // boxed highlight, as on the original glass
+      const y = 252 + i * 70;
+      const hot = i === con.sel;
+      if (hot) {
         ctx.fillStyle = rgb(P.screenText, 0.16);
-        ctx.fillRect(56, y - 66, 1240, 84);
+        ctx.fillRect(48, y - 54, 1020, 66);
         ctx.strokeStyle = rgb(P.screenText); ctx.lineWidth = 4;
-        ctx.strokeRect(56, y - 66, 1240, 84);
+        ctx.strokeRect(48, y - 54, 1020, 66);
       }
       const flash = flashing && i === con.flashRow;
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "800 " : "700 ") + "68px ui-monospace, monospace";
-      // rows are labels only; values live in the info area below,
-      // never inside the selection box (oz dec 28)
-      ctx.fillText(row.label, 84, y);
+      ctx.font = (hot ? "800 " : "700 ") + "58px ui-monospace, monospace";
+      ctx.fillText(row.label, 76, y);
       ctx.globalAlpha = 1;
     });
-    // info area under the commands: live overview, always
-    const infoY = 268 + rows.length * 98 + 36;
-    ctx.font = "600 48px ui-monospace, monospace";
-    ctx.globalAlpha = 1;
+    // info area right of the rows: values live here, never in box
     const selRow = rows[con.sel];
-    ctx.fillText(selRow ? "▸ " + selRow.label +
-      (selRow.value ? " — " + selRow.value : "") : "", 72, infoY);
-    if (con.page === "prefs")
-      ctx.fillText(rows.map((r) => r.value).filter(Boolean).join(" · "), 72, infoY + 62);
-    else if (rows.length < 7)
-      ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
-        statusWord() + " · " + (state.star ? state.star.code : ""), 72, infoY + 62);
-    ctx.globalAlpha = 1;
-    // corner abbreviation, so you know where you are at a glance
+    ctx.font = "600 52px ui-monospace, monospace";
+    ctx.fillText(selRow ? "▸ " + selRow.label : "", 1160, 252);
+    if (selRow && selRow.value) ctx.fillText(selRow.value, 1160, 322);
+    ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 1160, 442);
+    ctx.fillText(statusWord(), 1160, 512);
+    if (state.star) ctx.fillText(state.star.code, 1160, 582);
     ctx.textAlign = "right";
-    ctx.font = "700 52px ui-monospace, monospace";
-    ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1464, 962);
+    ctx.font = "700 54px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1984, 716);
     ctx.textAlign = "left";
-    ctx.shadowBlur = 0;
     con.dirty = false;
     if (cabin && cabin.consoleQuad) renderer.updateTexture(cabin.consoleQuad);
   }
@@ -1045,9 +1057,9 @@
     const right = [n[2], 0, -n[0]];
     const u = ((hit[0]-spec.c[0])*right[0] + (hit[2]-spec.c[2])*right[2]) / spec.w + 0.5;
     const v = (hit[1] - spec.c[1]) / spec.h + 0.5;
-    if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
-    const canvasY = (1 - v) * 1024;
-    const row = Math.floor((canvasY - 202) / 98);
+    if (u < 0 || u > 0.54 || v < 0 || v > 1) return -1; // rows are left column
+    const canvasY = (1 - v) * 768;
+    const row = Math.floor((canvasY - 198) / 70);
     return row >= 0 && row < consoleRows().length ? row : -1;
   }
   function consoleGaze() {
@@ -1078,7 +1090,7 @@
     } else if (act === "sound") {
       $("btn-sound").click();
     } else if (act === "res") {
-      saved.res = RES_ORDER[(RES_ORDER.indexOf(saved.res) + step + 4) % 4];
+      saved.res = RES_ORDER[(RES_ORDER.indexOf(saved.res) + step + RES_ORDER.length) % RES_ORDER.length];
       store.save(); applyResolution();
     } else if (act === "look") {
       saved.look = clamp(saved.look + step * 10, 40, 220); store.save();
@@ -1108,7 +1120,6 @@
   }
 
   let cabin = buildCabin();
-  const holoPoints = renderer.dynamicMesh(400);
   const lineMesh = renderer.dynamicMesh(4096);
   const streakMesh = renderer.dynamicMesh(1200);
 
@@ -1723,8 +1734,8 @@
     if (cabin.glass) renderer.draw(cabin.glass, { vp: vpCabin, camPos, lightDir,
       lightColor, ambient: 1, emissive: 1, noCull: true,
       blend: "alpha", alpha: 0.14 });
-    if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
-    if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin);
+    if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin, state.time);
+    if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin, state.time);
     // fuel orb: size and flash are the lithium gauge. big and
     // flashing at 120 g, a dull ember near empty.
     if (cabin.orb) {
@@ -1758,33 +1769,9 @@
         model: L.mul(L.translate(st.lamp[0], st.lamp[1], st.lamp[2]),
           L.scale(lr, lr, lr)) });
     }
-    // chart hologram: nearby stars turning slowly over the table.
-    // depth-tested against cabin + console (drawn after, blend keeps
-    // depth test on), clamped small, and dimmed out entirely while
-    // preferences are open so it never drifts across the display.
-    if (con.page === "prefs") return;
-    const stars = state.chart.stars.slice(0, 90);
-    const data = new Float32Array(stars.length * 9);
-    const rot = state.time * 0.05;
-    stars.forEach((s, i) => {
-      const hs = cabin.holoScale;
-      let rel = s.pos.map((v, j) => (v - state.star.pos[j]) * 0.008 * hs);
-      const rl = Math.hypot(rel[0], rel[1], rel[2]);
-      if (rl > 0.42 * hs) rel = rel.map((v) => v * 0.42 * hs / rl);
-      const x = rel[0] * Math.cos(rot) - rel[2] * Math.sin(rot);
-      const z = rel[0] * Math.sin(rot) + rel[2] * Math.cos(rot);
-      const o = i * 9;
-      data[o] = cabin.holo[0] + x; data[o+1] = cabin.holo[1] + rel[1]; data[o+2] = cabin.holo[2] + z;
-      const isHere = s.id === state.star.id;
-      const c = isHere ? theme().ringSel : tint(s.color);
-      data[o+3] = c[0]; data[o+4] = c[1]; data[o+5] = c[2];
-      data[o+6] = 0; data[o+7] = 1; data[o+8] = 0;
-    });
-    renderer.updateDynamic(holoPoints, data);
-    renderer.draw(holoPoints, { vp: vpCabin, camPos, emissive: 1,
-      ambient: 1, mode: gl.POINTS, pointSize: 1.8, blend: "add" });
+    // chart hologram points removed (oz dec 28: floating
+    // confetti mid-room). chart lives on the wall panels.
   }
-
   function drawDriveStreaks(vp, camPos, intensity) {
     const r = G.rng("drive:streaks");
     const segs = 420;
