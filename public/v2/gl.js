@@ -308,6 +308,7 @@
     gl.uniform1f(u.uFogFar, opts.fogFar != null ? opts.fogFar : 2e9);
     gl.uniform1f(u.uPointSize, opts.pointSize || 2);
     if (opts.blend) {
+      gl.enable(gl.DEPTH_TEST); // blended points/lines still occlude-test
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, opts.blend === "add" ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);

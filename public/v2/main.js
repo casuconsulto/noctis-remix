@@ -394,11 +394,15 @@
     if (!o.noSill) b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
       [(w.x1 - w.x0) / 2, 0.04, 0.16], P.trim); // sill
   }
-  // a wall screen: frame, glowing face, glyph bars. face = +x/-x/+z
-  function screen(b, e, P, x, y, z, wdt, hgt, face) {
+  // a wall screen: frame, glowing face, glyph bars. face = +x/-x/+z.
+  // bare = frame bezel only: terminal screens carry the diegetic
+  // console quad as their one display plane, so no emissive face or
+  // glyph bars may sit under/over it (z-fighting green bars).
+  function screen(b, e, P, x, y, z, wdt, hgt, face, bare) {
     const t = 0.04;
     if (face === "z") {
       b.box([x, y, z], [wdt / 2 + 0.04, hgt / 2 + 0.04, t], P.frame);
+      if (bare) return;
       e.box([x, y, z + t], [wdt / 2, hgt / 2, 0.015], P.screen);
       for (let i = 0; i < 5; i++)
         e.box([x - wdt * 0.18 + (i % 2) * wdt * 0.2, y + hgt * 0.3 - i * hgt * 0.15, z + t + 0.02],
@@ -406,6 +410,7 @@
     } else {
       const s = face === "x" ? 1 : -1;
       b.box([x, y, z], [t, hgt / 2 + 0.04, wdt / 2 + 0.04], P.frame);
+      if (bare) return;
       e.box([x - s * t, y, z], [0.015, hgt / 2, wdt / 2], P.screen);
       for (let i = 0; i < 5; i++)
         e.box([x - s * (t + 0.02), y + hgt * 0.3 - i * hgt * 0.15,
@@ -474,17 +479,11 @@
         if (!rib && !band) continue;
         for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
-      // main display: front wall text plane, selectors left,
-      // info right, command slots along the bottom (source screen())
-      e.box([0, 1.42, -3.04], [2.75, 0.62, 0.02], P.screen);
-      for (let r = 0; r < 4; r++) {
-        e.box([-2.25, 1.85 - r * 0.3, -3.0], [0.42, 0.035, 0.01], P.screenText);
-        for (let c = 0; c < 3; c++)
-          e.box([-0.9 + c * 1.15, 1.85 - r * 0.3, -3.0],
-            [0.45 - (r + c) % 3 * 0.1, 0.03, 0.01], P.screenText);
-      }
-      for (let c = 0; c < 4; c++)
-        e.box([-1.95 + c * 1.3, 0.68, -3.0], [0.5, 0.04, 0.01], P.keys[c % P.keys.length]);
+      // main display: front wall text plane (source screen()).
+      // frame bezel only — the console quad at z=-3.02 is the one
+      // display plane; the old emissive face/bars sat offset from
+      // it and in front of it, doubling the panel into green bars.
+      b.box([0, 1.35, -3.06], [2.79, 0.89, 0.03], P.frame);
       // right wall trio beside capsule, source size/positions
       for (const z of [-1.17, -0.36, 0.46])
         screen(b, e, P, 3.5, 1.67, z, 0.75, 0.51, "x");
@@ -492,7 +491,7 @@
       return { b, hull, e, bounds: { x: 3.0, z0: -2.8, z1: 2.7 },
         solids: [],
         spawn: [0, 1.62, 2.55], helmEye: [0, 2.5, -2.55], // helm eye in window band above display
-        holo: [0, 1.15, 0],
+        holo: [0, 0.55, 0],
         console: { c: [0, 1.35, -3.02], w: 5.5, h: 1.7, n: [0, 0, 1] },
         stations: [
           { id: "terminal", label: "main display", pos: [0, 1.42, -2.9], r: 2.2 },
@@ -518,7 +517,7 @@
       // desk terminal, right wall
       b.box([1.95, 0.45, -1.5], [0.35, 0.45, 0.75], P.wallDark);
       b.box([1.95, 0.93, -1.5], [0.4, 0.04, 0.8], P.trim);
-      screen(b, e, P, 2.14, 1.42, -1.5, 1.1, 0.85, "x");
+      screen(b, e, P, 2.14, 1.42, -1.5, 1.1, 0.85, "x", true);
       b.box([1.78, 0.98, -1.5], [0.16, 0.025, 0.5], P.frame);
       seat(b, P, 1.45, -1.5);
       // chart table, left wall
@@ -550,7 +549,7 @@
           [0.7, 2.3, 0.85], [-1.9, 1.2, 0.6]],
         spawn: [0, 1.62, 1.4], helmEye: [0, 1.62, -2.3],
         holo: [-1.55, 1.32, -0.7],
-        console: { c: [2.06, 1.42, -1.5], w: 1.1, h: 0.85, n: [-1, 0, 0] },
+        console: { c: [2.095, 1.42, -1.5], w: 1.1, h: 0.85, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5 },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
@@ -573,7 +572,7 @@
       b.box([-2.5, 0.45, -0.6], [0.25, 0.45, 1.1], P.wallDark);
       // terminal pillar, right-rear
       b.cylinder([2.25, 0, 1.6], 0.3, 0.24, 1.05, 14, P.wallDark, P.trim);
-      screen(b, e, P, 2.45, 1.65, 1.6, 0.95, 0.75, "x");
+      screen(b, e, P, 2.45, 1.65, 1.6, 0.95, 0.75, "x", true);
       // bench + stools + storage cubes along the back
       b.box([-0.6, 0.5, 2.55], [1.6, 0.06, 0.45], P.trim);
       b.box([-2.05, 0.25, 2.55], [0.08, 0.25, 0.4], P.wallDark);
@@ -594,7 +593,7 @@
           [-0.6, 2.55, 0.8]],
         spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
         holo: [-2.15, 1.75, -0.6],
-        console: { c: [2.36, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
+        console: { c: [2.405, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7 },
           { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
@@ -624,7 +623,7 @@
       b.box([-1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
       screen(b, e, P, -1.82, 1.55, -0.9, 1.25, 0.9, "-x");
       b.box([1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
-      screen(b, e, P, 1.82, 1.55, -0.9, 1.25, 0.9, "x");
+      screen(b, e, P, 1.82, 1.55, -0.9, 1.25, 0.9, "x", true);
       keysRow(e, P, -1.5, 1.02, -0.9, 5, true);
       keysRow(e, P, 1.5, 1.02, -0.9, 5, true);
       // rear cabinet: big screen + neon shelf
@@ -644,7 +643,7 @@
           [0.6, 2.15, 0.8], [0, -2.55, 0.8]],
         spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
         holo: [-1.35, 1.55, -0.9],
-        console: { c: [1.72, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
+        console: { c: [1.775, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4 },
           { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
@@ -659,7 +658,7 @@
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
   consoleCanvas.width = 1024; consoleCanvas.height = 512;
-  const con = { page: "status", sel: 0, gaze: -1, dirty: true, clock: 0 };
+  const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
   const RES_ORDER = ["180", "270", "360", "native"];
   function consoleRows() {
@@ -711,7 +710,7 @@
     const rows = consoleRows();
     rows.forEach((row, i) => {
       const y = 150 + i * 58;
-      const hot = i === con.gaze || (con.gaze < 0 && i === con.sel);
+      const hot = i === con.sel; // one selection: prompt, highlight, enter agree
       if (hot) {
         ctx.fillStyle = rgb(P.screenText, 0.28);
         ctx.fillRect(36, y - 38, 952, 52);
@@ -758,8 +757,8 @@
     con.sel = i;
     const act = rows[i].act;
     const step = dirSign || 1;
-    if (act === "prefs") { con.page = "prefs"; con.sel = 0; }
-    else if (act === "back") { con.page = "status"; con.sel = 2; }
+    if (act === "prefs") { con.page = "prefs"; con.sel = 0; con.kb = true; }
+    else if (act === "back") { con.page = "status"; con.sel = 2; con.kb = false; }
     else if (act === "chart") { toggleChart(); }
     else if (act === "helm") { toggleHelm(); }
     else if (act === "style") {
@@ -811,8 +810,9 @@
       else if (ev.code === "ArrowDown") con.sel = (con.sel + 1) % rows.length;
       else if (ev.code === "ArrowLeft") consoleActivate(con.sel, -1);
       else if (ev.code === "ArrowRight" || ev.code === "Enter") consoleActivate(con.sel, 1);
-      else if (ev.code === "Escape") { con.page = "status"; con.sel = 2; }
-      con.gaze = -1; con.dirty = true;
+      else if (ev.code === "Escape") { con.page = "status"; con.sel = 2; con.kb = false; }
+      if (ev.code !== "Escape") con.kb = true; // arrows hold vs gaze
+      con.dirty = true;
       ev.preventDefault();
       return;
     }
@@ -850,6 +850,7 @@
   function look(dx, dy) {
     const s = 0.0021 * (saved.look / 100);
     if (state.mode === "cabin") {
+      con.kb = false; // looking elsewhere hands selection back to gaze
       state.cabin.yaw -= dx * s;
       state.cabin.pitch = clamp(state.cabin.pitch - dy * s, -0.79, 0.79); // source pitch clamp +-44.9deg
     } else if (state.mode === "helm") {
@@ -986,15 +987,16 @@
     // at the terminal with status showing, e opens preferences on
     // the console; gaze+click picks rows directly
     if (st0 && st0.id === "terminal" && con.page === "status") {
-      con.page = "prefs"; con.sel = 0; con.dirty = true; return;
+      con.page = "prefs"; con.sel = 0; con.kb = true; con.dirty = true; return;
     }
+    if (con.page === "prefs" && con.kb && consoleActivate(con.sel, 1)) return;
     const gaze = consoleGaze();
     if (gaze >= 0 && consoleActivate(gaze, 1)) return;
     const st = stationNear();
     if (!st) return;
     if (st.id === "chart") toggleChart();
     else if (st.id === "helm") toggleHelm();
-    else if (st.id === "terminal") { con.page = "prefs"; con.sel = 0; con.dirty = true; }
+    else if (st.id === "terminal") { con.page = "prefs"; con.sel = 0; con.kb = true; con.dirty = true; }
   }
   function startDrive() {
     const target = state.chart.selected;
@@ -1075,17 +1077,32 @@
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     state.cabin.pos[0] += (fx * -mz + rx * mx) * speed * dt;
     state.cabin.pos[2] += (fz * -mz + rz * mx) * speed * dt;
-    // cabin bounds + furniture the pilot walks around, not through
-    state.cabin.pos[0] = clamp(state.cabin.pos[0], -cabin.bounds.x, cabin.bounds.x);
-    state.cabin.pos[2] = clamp(state.cabin.pos[2], cabin.bounds.z0, cabin.bounds.z1);
-    const solids = cabin.solids;
-    for (const [sx, sz, sr] of solids) {
-      const dx = state.cabin.pos[0] - sx, dz = state.cabin.pos[2] - sz;
-      const d = Math.hypot(dx, dz);
-      if (d < sr && d > 0.001) {
-        state.cabin.pos[0] = sx + dx / d * sr;
-        state.cabin.pos[2] = sz + dz / d * sr;
+    // cabin bounds + furniture + console face: the pilot walks
+    // around things, not through them. iterated, bounds last, so
+    // one push-out can't shove the eye through another surface.
+    for (let pass = 0; pass < 3; pass++) {
+      for (const [sx, sz, sr] of cabin.solids) {
+        const dx = state.cabin.pos[0] - sx, dz = state.cabin.pos[2] - sz;
+        const d = Math.hypot(dx, dz);
+        if (d < sr) {
+          const ux = d > 0.001 ? dx / d : 1, uz = d > 0.001 ? dz / d : 0;
+          state.cabin.pos[0] = sx + ux * sr;
+          state.cabin.pos[2] = sz + uz * sr;
+        }
       }
+      const spec = cabin.console;
+      if (spec) {
+        const rel = state.cabin.pos.map((v, i) => v - spec.c[i]);
+        const dist = rel[0]*spec.n[0] + rel[1]*spec.n[1] + rel[2]*spec.n[2];
+        const right = [spec.n[2], 0, -spec.n[0]];
+        const u = rel[0]*right[0] + rel[2]*right[2];
+        if (dist < 0.55 && Math.abs(u) < spec.w / 2 + 0.25 &&
+            Math.abs(rel[1]) < spec.h / 2 + 0.25)
+          for (let i = 0; i < 3; i++)
+            state.cabin.pos[i] += spec.n[i] * (0.55 - dist);
+      }
+      state.cabin.pos[0] = clamp(state.cabin.pos[0], -cabin.bounds.x, cabin.bounds.x);
+      state.cabin.pos[2] = clamp(state.cabin.pos[2], cabin.bounds.z0, cabin.bounds.z1);
     }
     // head-bob, barely: a lived-in sway, not a bounce
     state.cabin.pos[1] = 1.62 + Math.sin(state.time * 1.7) * 0.006 +
@@ -1356,12 +1373,18 @@
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
         ambient: theme().cabinAmbient, noCull: true });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
-    // chart hologram: nearby stars turning slowly over the table
+    // chart hologram: nearby stars turning slowly over the table.
+    // depth-tested against cabin + console (drawn after, blend keeps
+    // depth test on), clamped small, and dimmed out entirely while
+    // preferences are open so it never drifts across the display.
+    if (con.page === "prefs") return;
     const stars = state.chart.stars.slice(0, 90);
     const data = new Float32Array(stars.length * 9);
     const rot = state.time * 0.05;
     stars.forEach((s, i) => {
-      const rel = s.pos.map((v, j) => (v - state.star.pos[j]) * 0.011);
+      let rel = s.pos.map((v, j) => (v - state.star.pos[j]) * 0.008);
+      const rl = Math.hypot(rel[0], rel[1], rel[2]);
+      if (rl > 0.42) rel = rel.map((v) => v * 0.42 / rl);
       const x = rel[0] * Math.cos(rot) - rel[2] * Math.sin(rot);
       const z = rel[0] * Math.sin(rot) + rel[2] * Math.cos(rot);
       const o = i * 9;
@@ -1373,7 +1396,7 @@
     });
     renderer.updateDynamic(holoPoints, data);
     renderer.draw(holoPoints, { vp: vpCabin, camPos, emissive: 1,
-      ambient: 1, mode: gl.POINTS, pointSize: 2.4, blend: "add" });
+      ambient: 1, mode: gl.POINTS, pointSize: 1.8, blend: "add" });
   }
 
   function drawDriveStreaks(vp, camPos, intensity) {
@@ -1652,8 +1675,11 @@
     let text = "";
     if (state.mode === "cabin") {
       const st = stationNear();
-      if (con.gaze >= 0) text = (isTouch ? "tap row — " : "click / e — ") +
-        consoleRows()[con.gaze].label;
+      if (con.gaze >= 0 || (con.page === "prefs" && con.kb)) {
+        const row = consoleRows()[con.sel];
+        text = (isTouch ? "tap row — " : "click / e — ") + row.label +
+          (row.value ? ": " + row.value : "");
+      }
       else if (st) text = (isTouch ? "tap — " : "e — ") + st.label +
         (st.id === "terminal" ? " · preferences" : "");
       else if (!isTouch && !pointerLocked) text = "click to look · wasd walk · m chart · f helm";
@@ -1880,6 +1906,11 @@
     update(dt);
     const gaze = consoleGaze();
     if (gaze !== con.gaze) { con.gaze = gaze; con.dirty = true; }
+    // gaze owns selection unless arrows are holding it (kb); sync
+    // every frame so look() clearing kb re-agrees prompt/highlight
+    if (gaze >= 0 && !con.kb && con.sel !== gaze) {
+      con.sel = gaze; con.dirty = true;
+    }
     con.clock += dt;
     if (con.clock > 0.5) { con.clock = 0; con.dirty = true; }
     if (con.dirty) drawConsole();
