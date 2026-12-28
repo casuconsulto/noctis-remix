@@ -532,7 +532,7 @@
     if (!target || target.id === state.star.id) return;
     state.drive = {
       target: target, t: 0,
-      duration: clamp(4.5 + dist3(state.star.pos, target.pos) * 0.09, 5, 9),
+      duration: clamp(7 + dist3(state.star.pos, target.pos) * 0.55, 8, 34), // oz dec 28: wind-up/travel/wind-down, distance-scaled, vast
       fromYaw: state.ship.yaw, fromPitch: state.ship.pitch,
       distance: dist3(state.star.pos, target.pos),
     };
@@ -1147,8 +1147,8 @@
         : (isTouch ? "tap a star" : "click a star · m close");
     } else if (state.mode === "drive") {
       const d = state.drive, t = clamp(d.t, 0, 1);
-      if (t < 0.18) text = "aligning — vimana coefficient rising";
-      else if (t < 0.85) text = "vimana flight · " +
+      if (t < 0.22) text = "aligning — vimana coefficient rising";
+      else if (t < 0.82) text = "vimana flight · " +
         (d.distance * (1 - t)).toFixed(1) + " ly · lithium " +
         Math.round(d.distance * 3 * t) + " g";
       else text = "decelerating — " + d.target.code;
