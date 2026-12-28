@@ -516,7 +516,7 @@
       const net = new L.Builder(); // drawn translucent, see drawCabin
       const glass = new L.Builder(); // dome glass, faint, see drawCabin
       shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
-        win: { x0: -2.6, x1: 2.6, y0: 2.92, y1: 3.32 }, mullions: 2,
+        win: { x0: -3.42, x1: 3.42, y0: 0.22, y1: 3.32 }, mullions: 0,
         noDoor: true, noSill: true, glass,
         domeHole: { x: 1.55, z0: -1.55, z1: 1.55 } });
       // landing capsule center: floor bowl + dome overhead
@@ -572,89 +572,14 @@
       // it and in front of it, doubling the panel into green bars.
       // wide landscape panels built into the wall (oz dec 28:
       // wider rather than taller, integrated not floating)
-      screen(b, e, P, -0.85, 1.85, -3.08, 1.84, 1.93, "z", true);
+      screen(b, e, P, -3.52, 1.85, 0, 2.6, 1.93, "-x", true); // left wall: window wall stays bare
       // right wall trio spread along the wall, wide panels
       for (const z of [-1.95, 0, 1.95])
         screen(b, e, P, 3.52, 1.85, z, 1.63, 1.83, "x", true);
       b.box([3.44, 2.95, 0], [0.05, 0.07, 0.09], P.frame); // lamp housing, above panels
-      // detail density so the big room reads as a lived-in ship,
-      // not a bare hangar: subdivision mosaic on the empty walls,
-      // ceiling beams, floor inlay, warm light strips
-      const mosaic = [[0.46, 0.52, 0.57], [0.58, 0.63, 0.67], [0.5, 0.56, 0.61]];
-      for (let i = 0; i < 6; i++) { // left wall subdivision mosaic
-        const z = -2.6 + i * 1.05;
-        for (let r = 0; r < 3; r++)
-          b.box([-3.51, 0.58 + r * 1.12, z + 0.52], [0.012, 0.53, 0.5],
-            mosaic[(i + r) % 3]);
-      }
-      for (let i = 0; i < 6; i++) { // back wall subdivision mosaic
-        const x = -2.9 + i * 1.16;
-        for (let r = 0; r < 3; r++)
-          b.box([x + 0.57, 0.58 + r * 1.12, 3.01], [0.55, 0.53, 0.012],
-            mosaic[(i + r + 1) % 3]);
-      }
-      // right wall mosaic only clear of the trio panels: skip
-      // zone = quad bounds + margin. trio quads (pre-scale) span
-      // z -2.725..-1.175 / -0.775..0.775 / 1.175..2.725, so the
-      // only clear wall is the end slivers; the old z=+-2.95
-      // half-0.4 slabs overlapped the edge quads and, sitting
-      // proud of the quad plane, occluded their edges as grey
-      // slabs (oz dec 28). same rule audited all interiors:
-      // house poster, clean cubes, arcade neon all clear their
-      // console/chart quads by >0.4m.
-      for (const z of [-2.93, 2.93]) for (let r = 0; r < 3; r++)
-        b.box([3.525, 0.58 + r * 1.12, z], [0.008, 0.53, 0.09],
-          mosaic[r % 3]);
-      for (const z of [-2.2, 2.2]) // ceiling beams, clear of the dome
-        b.box([0, 3.3, z], [3.54, 0.02, 0.02], P.wallDark);
-      for (const side of [-1, 1]) // warm strips high on the wall,
-        // clear above the chart screens — never crossing them
-        e.box([side * 3.48, 3.2, 0], [0.02, 0.02, 2.9], P.light);
-      e.box([0, 3.2, 3.0], [3.4, 0.02, 0.02], P.light);
-      for (let i = 0; i < 8; i++) { // floor inlay spokes around bowl
-        const a = i / 8 * Math.PI * 2;
-        b.box([Math.cos(a) * 2.45, 0.012, Math.sin(a) * 2.45],
-          [0.5, 0.012, 0.025], P.trim);
-      }
-      // storage niches + canisters along the left wall
-      for (const z of [-1.9, 0.4, 2.3]) {
-        b.box([-3.25, 0.45, z], [0.28, 0.45, 0.55], P.wallDark);
-        b.cylinder([-3.25, 0.9, z - 0.18], 0.09, 0.09, 0.34, 10, P.trim, P.frame);
-        b.cylinder([-3.25, 0.9, z + 0.16], 0.07, 0.07, 0.26, 10, P.frame, P.trim);
-      }
-      // warm light pools on the deck where the pilot stands
-      for (const [px, pz] of [[-2.2, 2.3], [2.6, -0.4], [-1.2, -2.2], [0, 2.4]])
-        e.cylinder([px, 0.015, pz], 0.85, 0.85, 0.012, 24, [0.4, 0.29, 0.16]);
-      // wall panels + vents at human height, both side walls
-      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
-        const z = -2.4 + i * 1.2;
-        if (side > 0) continue; // right wall is the trio panels now
-        b.box([side * 3.5, 1.2, z], [0.02, 0.5, 0.5], P.wallDark);
-        b.box([side * 3.48, 1.2, z], [0.012, 0.42, 0.42], P.wall);
-        for (let v = 0; v < 4; v++)
-          b.box([side * 3.46, 0.95 + v * 0.16, z], [0.01, 0.015, 0.34], P.trim);
-      }
-      // conduit runs + junction boxes, front wall flanks
-      for (const side of [-1, 1]) {
-        b.box([side * 2.9, 1.0, -3.02], [0.45, 0.035, 0.035], P.frame);
-        b.box([side * 2.9, 1.55, -3.02], [0.45, 0.025, 0.025], P.trim);
-        b.box([side * 3.25, 1.28, -3.0], [0.14, 0.2, 0.05], P.wallDark);
-        e.box([side * 3.25, 1.38, -2.96], [0.03, 0.03, 0.015], P.screenText);
-      }
-      // floor guide stripes along the walkways
-      for (const side of [-1, 1]) {
-        b.box([side * 2.55, 0.014, 0], [0.03, 0.012, 2.9], P.trim);
-        b.box([side * 2.38, 0.014, 0], [0.025, 0.012, 2.9], P.frame);
-      }
-      b.box([0, 0.014, 2.55], [3.4, 0.012, 0.03], P.trim);
-      // lower visual ceiling: dropped beams + hanging warm lights
-      for (const z of [-2.2, 2.2]) { // dropped beams clear of dome
-        b.box([0, 3.05, z], [3.54, 0.03, 0.03], P.wallDark);
-        for (const x of [-2.4, 0, 2.4]) {
-          b.box([x, 2.93, z], [0.03, 0.06, 0.03], P.frame);
-          e.box([x, 2.85, z], [0.16, 0.035, 0.09], P.light);
-        }
-      }
+      // empty walls are source-true (oz dec 28): every element
+      // in the drifter is source-true or functional — panels,
+      // capsule/net/orb, dome, lamp, window wall. no filler.
       // named deviation, oz-directed 2026-12-28: source dimensions
       // felt like "a small room in a house, not a whole spaceship",
       // so the drifter scales up 2.25x (small house, not massive),
@@ -679,8 +604,7 @@
         // no centre solid: bowl + net are walkable/crossable,
         // the whole floor plan is the pilot's (oz dec 28).
         // only the storage niches against the left wall block.
-        solids: [[-3.25 * S, -1.9 * S, 0.7],
-          [-3.25 * S, 0.4 * S, 0.7], [-3.25 * S, 2.3 * S, 0.7]],
+        solids: [], // nothing to walk around but the capsule
         bowlR: 1.8 * S,
         walkSpeed: 2.4, holoScale: S * 0.8,
         // spawn back-left, as in the manual interior shot: looking
@@ -691,14 +615,14 @@
         // orb hangs above the eye line, small and warm: a gauge
         // you glance up at, not a sun in the sightline
         orb: { pos: [0, 2.28, 0], maxR: 0.42 },
-        console: { c: [-0.85 * S, 1.85 * SY, -3.08 * S], w: 1.76 * S, h: 1.85 * SY, n: [0, 0, 1] },
+        console: { c: [-3.52 * S, 1.85 * SY, 0], w: 2.52 * S, h: 1.85 * SY, n: [1, 0, 0] },
         quads: [-1.95, 0, 1.95].map((z, i) => ({
           c: [3.52 * S, 1.85 * SY, z * S], w: 1.55 * S, h: 1.75 * SY, n: [-1, 0, 0],
           screen: i })), // goesnet / chart / planetary map, as manual
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
-          { id: "terminal", label: "main display", pos: [-0.85 * S, 1.62, -2.9 * S], r: 2.2 * S },
+          { id: "terminal", label: "main display", pos: [-3.3 * S, 1.62, 0], r: 2.2 * S },
           { id: "chart", label: "chart screen", pos: [7.1, 1.62, 0], r: 3.6,
             lamp: [3.4 * S, 2.95 * SY, 0] },
           { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
@@ -1160,6 +1084,7 @@
   const keys = {};
   const stick = { active: false, id: null, x: 0, y: 0 };
   const thrustBtn = { up: false, down: false };
+  const rotBtn = { left: false, right: false };
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
   let pointerLocked = false;
 
@@ -1402,6 +1327,12 @@
   }
   $("btn-brake").addEventListener("click", brake);
   $("prompt").addEventListener("click", interact);
+  for (const [id, dir] of [["btn-rot-l", "left"], ["btn-rot-r", "right"]]) {
+    const el = $(id);
+    el.addEventListener("pointerdown", (ev) => { rotBtn[dir] = true; ev.preventDefault(); });
+    for (const t of ["pointerup", "pointerleave", "pointercancel"])
+      el.addEventListener(t, () => { rotBtn[dir] = false; });
+  }
 
   // ---------- update ----------
   function nearestBody() {
@@ -1434,8 +1365,17 @@
     let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1;
     if (keys.KeyS || keys.ArrowDown) mz += 1;
-    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-    if (keys.KeyD || keys.ArrowRight) mx += 1;
+    if (keys.KeyA) mx -= 1;
+    if (keys.KeyD) mx += 1;
+    // rotate the ship under you: window swings to the target,
+    // cabin and pilot ride along (oz dec 28). arrows, cabin only;
+    // in preferences arrows belong to the menu.
+    if (con.page !== "prefs") {
+      if (keys.ArrowLeft) state.ship.yaw += dt * 0.35;
+      if (keys.ArrowRight) state.ship.yaw -= dt * 0.35;
+      if (rotBtn.left) state.ship.yaw += dt * 0.35;
+      if (rotBtn.right) state.ship.yaw -= dt * 0.35;
+    }
     if (stick.active) { mx += stick.x; mz += stick.y; }
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
@@ -2040,6 +1980,8 @@
     $("btn-orbit").textContent = state.orbit ? "leave orbit [o]" : "orbit [o]";
     $("btn-brake").textContent = "brake [b]";
     $("btn-brake").hidden = mode !== "helm" || !!state.orbit;
+    $("btn-rot-l").hidden = mode !== "cabin";
+    $("btn-rot-r").hidden = mode !== "cabin";
     $("stick").hidden = !(isTouch && (mode === "cabin" || mode === "helm"));
     $("thrust").hidden = !(isTouch && mode === "helm" && !state.orbit);
     $("reticle").style.display = mode === "chart" ? "none" : "block";
@@ -2080,7 +2022,7 @@
     const keysEl = $("visor-keys");
     const keysText = state.mode === "cabin"
       ? (con.page === "prefs" ? "arrows select · enter change · esc back"
-        : "m chart · f helm · e use · i light")
+        : "m chart · f helm · e use · i light · ←/→ rotate")
       : state.mode === "chart" ? "click star · enter drive · m close"
       : state.mode === "helm" ? "w/s thrust · b brake · o orbit · m chart · f stand"
       : "";
@@ -2101,7 +2043,7 @@
       else if (st) text = st.label + " awake — " + (isTouch ? "tap" : "e") +
         (st.id === "terminal" ? " · preferences" : "");
       else if (!isTouch && !pointerLocked) text = "click to look · wasd walk · m chart · f helm";
-      else if (!isTouch) text = "wasd walk · face a station, e to use · m chart · f helm";
+      else if (!isTouch) text = "wasd walk · ←/→ rotate ship · face a station, e to use · m chart · f helm";
       else text = "stick to walk · face a station, tap to use";
     } else if (state.mode === "chart") {
       text = state.chart.selected
