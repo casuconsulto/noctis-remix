@@ -47,10 +47,15 @@
       catch (e) { /* private mode: fly anyway */ }
     },
   };
+  const rawSaved = store.load();
   const saved = Object.assign(
     { starId: null, visited: [], res: "360", look: 100, sound: false, style: "drifter", depolarize: false,
       lithium: 120, internalLight: true },
-    store.load());
+    rawSaved);
+  // one-time bump: profiles saved when 270 was the default read
+  // blurry (oz dec 28); move them to 360 once, then respect choice
+  if (rawSaved.res === "270" && !rawSaved.resBumped360) saved.res = "360";
+  if (!saved.resBumped360) { saved.resBumped360 = true; store.save(); }
   saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
   if (typeof saved.internalLight !== "boolean") saved.internalLight = true;
   if (!saved.starId || !G.starById(saved.starId))
@@ -348,8 +353,20 @@
     const rows = Math.max(3, Math.round(depth / 1.5));
     for (let i = 0; i < rows; i++) {
       const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
-      hull.box([0, h, (z0 + z1) / 2], [hw + 0.12, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
-      if (i > 0) b.box([0, h - 0.09, z0], [hw, 0.035, 0.035], P.trim);
+      const hole = o.domeHole; // skylight over the capsule: stand
+      // under the dome and look up/out, depolarize or not
+      if (hole && z1 > hole.z0 && z0 < hole.z1) {
+        for (const side of [-1, 1])
+          hull.box([side * (hole.x + hw + 0.12) / 2, h, (z0 + z1) / 2],
+            [(hw + 0.12 - hole.x) / 2, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
+        if (z0 < hole.z0) hull.box([0, h, (z0 + hole.z0) / 2],
+          [hole.x, 0.05, (hole.z0 - z0) / 2 + 0.01], P.wallDark);
+        if (z1 > hole.z1) hull.box([0, h, (hole.z1 + z1) / 2],
+          [hole.x, 0.05, (z1 - hole.z1) / 2 + 0.01], P.wallDark);
+      } else
+        hull.box([0, h, (z0 + z1) / 2], [hw + 0.12, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
+      if (i > 0 && !(hole && z0 > hole.z0 && z0 < hole.z1))
+        b.box([0, h - 0.09, z0], [hw, 0.02, 0.02], P.wallDark);
     }
     e.box([0, h - 0.06, midZ], [0.14, 0.02, depth * 0.36], P.light);
     // side walls: smoked-glass-capable panels, solid posts between
@@ -360,7 +377,7 @@
           [0.06, h / 2 + 0.06, (z1 - z0) / 2 + 0.01], P.wall);
         hull.box([side * (hw + 0.06), h * 0.72, (z0 + z1) / 2],
           [0.065, 0.03, (z1 - z0) / 2 + 0.01], P.wallDark);
-        if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.05, h / 2, 0.05], P.frame);
+        if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.02, h / 2, 0.02], P.wallDark);
       }
       b.box([side * (hw - 0.02), 0.5, midZ], [0.025, 0.025, depth / 2], P.trim);
       b.box([side * (hw - 0.02), h - 0.12, midZ], [0.025, 0.025, depth / 2], P.trim);
@@ -372,7 +389,7 @@
       const x0 = -bw + i * bw * 2 / bcols, x1 = -bw + (i + 1) * bw * 2 / bcols;
       hull.box([(x0 + x1) / 2, h / 2, back + 0.06],
         [(x1 - x0) / 2 + 0.01, h / 2 + 0.06, 0.06], P.wall);
-      if (i > 0) b.box([x0, h / 2, back - 0.02], [0.05, h / 2, 0.05], P.frame);
+      if (i > 0) b.box([x0, h / 2, back - 0.02], [0.02, h / 2, 0.02], P.wallDark);
     }
     if (!o.noDoor) b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
     if (!o.noDoor) { b.box([o.doorX || -hw + 0.8, 1.05, back - 0.05], [0.38, 0.98, 0.02], P.frame);
@@ -395,7 +412,7 @@
     const mull = o.mullions == null ? 2 : o.mullions;
     for (let i = 1; i <= mull; i++) {
       const x = w.x0 + (w.x1 - w.x0) * i / (mull + 1);
-      b.box([x, (w.y0 + w.y1) / 2, front], [0.025, (w.y1 - w.y0) / 2, 0.03], P.frame);
+      b.box([x, (w.y0 + w.y1) / 2, front], [0.012, (w.y1 - w.y0) / 2, 0.015], P.wallDark);
     }
     if (!o.noSill) b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
       [(w.x1 - w.x0) / 2, 0.04, 0.16], P.trim); // sill
@@ -465,26 +482,33 @@
       // direct-control helm (source sees space via dome/depolarize).
       const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
       const net = new L.Builder(); // drawn translucent, see drawCabin
+      const glass = new L.Builder(); // dome glass, faint, see drawCabin
       shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
         win: { x0: -2.6, x1: 2.6, y0: 2.2, y1: 3.15 }, mullions: 2,
-        noDoor: true, noSill: true });
+        noDoor: true, noSill: true,
+        domeHole: { x: 1.55, z0: -1.55, z1: 1.55 } });
       // landing capsule center: floor bowl + dome overhead
       b.cylinder([0, 0, 0], 1.8, 1.8, 0.14, 36, P.wallDark, P.frame);
       b.cylinder([0, 0.14, 0], 1.55, 1.55, 0.04, 36, P.frame, P.wallDark);
       e.cylinder([0, 0.18, 0], 1.82, 1.82, 0.03, 36, P.screenText);
+      // dome is a section on top of the ship: glass cap over the
+      // ceiling skylight, faint subdivision only — no dark ribs
+      // or bands slashing across the view (oz dec 28)
       const dome = new L.Builder();
-      dome.sphere([0, 1.62, 0], 1.8, 14, 36, () => [0.14, 0.22, 0.24]);
+      dome.sphere([0, 2.35, 0], 1.75, 12, 32, () => [0.45, 0.6, 0.65]);
       for (let i = 0; i < dome.data.length; i += 27) {
         const ys = [dome.data[i+1], dome.data[i+10], dome.data[i+19]];
-        const xs = [dome.data[i], dome.data[i+9], dome.data[i+18]];
-        const zs = [dome.data[i+2], dome.data[i+11], dome.data[i+20]];
         const ay = (ys[0] + ys[1] + ys[2]) / 3;
-        if (ay < 2.1) continue; // rim 0.52 above eye, as source
-        const ang = Math.atan2((zs[0]+zs[1]+zs[2]) / 3, (xs[0]+xs[1]+xs[2]) / 3);
-        const rib = Math.abs(Math.sin(ang * 9)) < 0.05;
-        const band = Math.abs(ay - 2.55) < 0.03 || ay > 3.36;
-        if (!rib && !band) continue;
-        for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
+        if (ay < 3.38) continue; // cap above the ceiling plane only
+        for (let j = 0; j < 27; j++) glass.data.push(dome.data[i + j]);
+      }
+      // skylight frame ring at the ceiling opening
+      for (let i = 0; i < 36; i++) {
+        const a = (i + 0.5) / 36 * Math.PI * 2;
+        const seg = 2 * Math.PI * 1.55 / 36;
+        const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+        b.box([Math.cos(a) * 1.55, 3.4, Math.sin(a) * 1.55],
+          horiz ? [0.02, 0.03, seg / 2] : [seg / 2, 0.03, 0.02], P.wallDark);
       }
       // capsule net: floor to ceiling around the bowl, the pilot
       // walks around it; the fuel orb hangs inside it (drawn live,
@@ -523,14 +547,12 @@
       const mosaic = [[0.46, 0.52, 0.57], [0.58, 0.63, 0.67], [0.5, 0.56, 0.61]];
       for (let i = 0; i < 6; i++) { // left wall subdivision mosaic
         const z = -2.6 + i * 1.05;
-        b.box([-3.5, 1.7, z], [0.015, 1.7, 0.015], P.frame);
         for (let r = 0; r < 3; r++)
           b.box([-3.51, 0.58 + r * 1.12, z + 0.52], [0.012, 0.53, 0.5],
             mosaic[(i + r) % 3]);
       }
       for (let i = 0; i < 6; i++) { // back wall subdivision mosaic
         const x = -2.9 + i * 1.16;
-        b.box([x, 1.7, 3.0], [0.015, 1.7, 0.015], P.frame);
         for (let r = 0; r < 3; r++)
           b.box([x + 0.57, 0.58 + r * 1.12, 3.01], [0.55, 0.53, 0.012],
             mosaic[(i + r + 1) % 3]);
@@ -539,8 +561,8 @@
       for (const z of [-2.55, 1.85, 2.7]) for (let r = 0; r < 3; r++)
         b.box([3.51, 0.58 + r * 1.12, z], [0.012, 0.53, 0.4],
           mosaic[r % 3]);
-      for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) // ceiling beams
-        b.box([0, 3.3, z], [3.54, 0.03, 0.03], P.frame);
+      for (const z of [-2.2, 2.2]) // ceiling beams, clear of the dome
+        b.box([0, 3.3, z], [3.54, 0.02, 0.02], P.wallDark);
       for (const side of [-1, 1]) // warm strips high on the wall,
         // clear above the chart screens — never crossing them
         e.box([side * 3.48, 2.45, 0], [0.02, 0.02, 2.9], P.light);
@@ -582,8 +604,8 @@
       }
       b.box([0, 0.014, 2.55], [3.4, 0.012, 0.03], P.trim);
       // lower visual ceiling: dropped beams + hanging warm lights
-      for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) {
-        b.box([0, 2.62, z], [3.54, 0.045, 0.045], P.wallDark);
+      for (const z of [-2.2, 2.2]) { // dropped beams clear of dome
+        b.box([0, 2.62, z], [3.54, 0.03, 0.03], P.wallDark);
         for (const x of [-2.4, 0, 2.4]) {
           b.box([x, 2.5, z], [0.03, 0.06, 0.03], P.frame);
           e.box([x, 2.42, z], [0.16, 0.035, 0.09], P.light);
@@ -597,14 +619,15 @@
       // floor plan scales 2.25x, height only 1.35x: wide and
       // low-ceilinged reads small-house; uniform scale read hangar
       const S = 2.25, SY = 1.35;
-      for (const bd of [b, hull, e, net])
+      for (const bd of [b, hull, e, net, glass])
         for (let i = 0; i < bd.data.length; i += 9) {
           bd.data[i] *= S; bd.data[i + 1] *= SY; bd.data[i + 2] *= S;
         }
-      return { b, hull, e, net, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
-        // capsule solid with half a metre of clearance: walking
-        // forward stops at the net, never clips into it
-        solids: [[0, 0, 1.8 * S + 0.5], [-3.25 * S, -1.9 * S, 0.95],
+      return { b, hull, e, net, glass,
+        // walk the whole ship: bounds near the hull, no invisible
+        // wall a metre short of every bulkhead (oz dec 28)
+        bounds: { x: 3.38 * S, z0: -2.95 * S, z1: 2.9 * S },
+        solids: [[0, 0, 1.8 * S + 0.25], [-3.25 * S, -1.9 * S, 0.95],
           [-3.25 * S, 0.4 * S, 0.95], [-3.25 * S, 2.3 * S, 0.95]],
         walkSpeed: 2.4, holoScale: S * 0.8,
         // spawn back-left, as in the manual interior shot: looking
@@ -803,7 +826,7 @@
       { label: "back", value: "", act: "back" },
     ];
     return [
-      { label: "flight control drive", value: statusWord(), act: "chart" },
+      { label: "flight control", value: statusWord(), act: "chart" },
       { label: "onboard devices", value: "lithium " + Math.round(saved.lithium) + " g", act: "chart" },
       { label: "preferences", value: "depolarize " + (saved.depolarize ? "on" : "off"), act: "prefs" },
       { label: "take the helm", value: "direct control", act: "helm" },
@@ -902,10 +925,9 @@
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
       ctx.font = (hot ? "800 " : "700 ") + "68px ui-monospace, monospace";
+      // rows are labels only; values live in the info area below,
+      // never inside the selection box (oz dec 28)
       ctx.fillText(row.label, 84, y);
-      ctx.textAlign = "right";
-      ctx.fillText(row.value, 1268, y);
-      ctx.textAlign = "left";
       ctx.globalAlpha = 1;
     });
     // info area under the commands: live overview, always
@@ -915,7 +937,9 @@
     const selRow = rows[con.sel];
     ctx.fillText(selRow ? "▸ " + selRow.label +
       (selRow.value ? " — " + selRow.value : "") : "", 72, infoY);
-    if (rows.length < 7)
+    if (con.page === "prefs")
+      ctx.fillText(rows.map((r) => r.value).filter(Boolean).join(" · "), 72, infoY + 62);
+    else if (rows.length < 7)
       ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
         statusWord() + " · " + (state.star ? state.star.code : ""), 72, infoY + 62);
     ctx.globalAlpha = 1;
@@ -989,6 +1013,7 @@
     const room = INTERIORS[theme().furniture](P);
     return { solid: renderer.mesh(room.b), hull: renderer.mesh(room.hull),
       net: room.net ? renderer.mesh(room.net) : null,
+      glass: room.glass ? renderer.mesh(room.glass) : null,
       emissive: renderer.mesh(room.e), bounds: room.bounds,
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
       holo: room.holo, stations: room.stations,
@@ -1049,8 +1074,7 @@
   const canvas = $("view");
   canvas.addEventListener("click", () => {
     if (pointerLocked && state.mode === "cabin") {
-      const gaze = consoleGaze();
-      if (gaze >= 0) { consoleActivate(gaze, 1); return; }
+      if (consoleGaze() >= 0 || con.kb) { consoleActivate(con.sel, 1); return; }
     }
     if (!isTouch && (state.mode === "cabin" || state.mode === "helm") &&
         document.pointerLockElement !== canvas)
@@ -1069,7 +1093,7 @@
     if (state.mode === "cabin") {
       con.kb = false; // looking elsewhere hands selection back to gaze
       state.cabin.yaw -= dx * s;
-      state.cabin.pitch = clamp(state.cabin.pitch - dy * s, -0.79, 0.79); // source pitch clamp +-44.9deg
+      state.cabin.pitch = clamp(state.cabin.pitch - dy * s, -0.79, 1.15); // look up/out the dome (oz dec 28)
     } else if (state.mode === "helm") {
       steer(dx * s, dy * s);
     } else if (state.mode === "chart") {
@@ -1116,7 +1140,9 @@
     const wasTap = pointers.has(ev.pointerId) && dragMoved < 9 &&
       pointers.size === 1;
     pointers.delete(ev.pointerId);
-    if (wasTap) tapSelect(ev.clientX, ev.clientY);
+    // mouse clicks go through the click handler (highlighted row);
+    // pointerup tap is touch-only, else one click activates twice
+    if (wasTap && ev.pointerType !== "mouse") tapSelect(ev.clientX, ev.clientY);
   }
   canvas.addEventListener("pointerup", pointerEnd);
   canvas.addEventListener("pointercancel", pointerEnd);
@@ -1200,15 +1226,11 @@
     return best;
   }
   function interact() {
-    const st0 = stationNear();
-    // at the terminal with status showing, e opens preferences on
-    // the console; gaze+click picks rows directly
-    if (st0 && st0.id === "terminal" && con.page === "status") {
-      con.page = "prefs"; con.sel = 0; con.kb = true; con.dirty = true; return;
-    }
-    if (con.page === "prefs" && con.kb && consoleActivate(con.sel, 1)) return;
-    const gaze = consoleGaze();
-    if (gaze >= 0 && consoleActivate(gaze, 1)) return;
+    // e activates exactly the highlighted row when one is
+    // highlighted; station verbs only when no row is. (before:
+    // terminal proximity overrode the row, and click used a fresh
+    // gaze row — preferences highlighted, helm activated.)
+    if ((consoleGaze() >= 0 || con.kb) && consoleActivate(con.sel, 1)) return;
     const st = stationNear();
     if (!st) return;
     if (st.id === "chart") toggleChart();
@@ -1610,7 +1632,12 @@
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
     if (cabin.net) renderer.draw(cabin.net, { vp: vpCabin, camPos, lightDir,
-      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.3 });
+      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.22 });
+    // dome glass: faint cap over the skylight, space through it
+    // whether or not the hull is depolarized
+    if (cabin.glass) renderer.draw(cabin.glass, { vp: vpCabin, camPos, lightDir,
+      lightColor, ambient: 1, emissive: 1, noCull: true,
+      blend: "alpha", alpha: 0.14 });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
     if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin);
     // fuel orb: size and flash are the lithium gauge. big and
@@ -1964,8 +1991,7 @@
       const st = stationNear();
       if (con.gaze >= 0 || (con.page === "prefs" && con.kb)) {
         const row = consoleRows()[con.sel];
-        text = (isTouch ? "tap row — " : "click / e — ") + row.label +
-          (row.value ? ": " + row.value : "");
+        text = (isTouch ? "tap row — " : "click / e — ") + row.label;
       }
       else if (st) text = st.label + " awake — " + (isTouch ? "tap" : "e") +
         (st.id === "terminal" ? " · preferences" : "");
@@ -2230,7 +2256,8 @@
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
     "chart when you are ready to leave · preferences at the terminal",
   ]);
-  window.NoctisDebug = { state, stationNear, updatePrompt,
+  window.NoctisDebug = { state, stationNear, updatePrompt, con,
+    consoleRows, consoleActivate, consoleGaze, interact, saved,
     get cabin() { return cabin; } };
   requestAnimationFrame(frame);
 })();
