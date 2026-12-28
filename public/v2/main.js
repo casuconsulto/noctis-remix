@@ -49,7 +49,7 @@
   };
   const rawSaved = store.load();
   const saved = Object.assign(
-    { starId: null, visited: [], res: window.innerWidth > 700 ? "480" : "360",
+    { starId: null, visited: [], res: window.innerWidth > 700 ? "native" : "360",
       look: 100, sound: false, style: "drifter", depolarize: false,
       lithium: 120, internalLight: true },
     rawSaved);
@@ -62,6 +62,11 @@
   if (rawSaved.res === "360" && !rawSaved.resBumped480 &&
       window.innerWidth > 700) saved.res = "480";
   if (!saved.resBumped480) { saved.resBumped480 = true; store.save(); }
+  // text still blurry at distance (oz dec 28): desktop default
+  // is native now; bump 480 profiles once, then respect choice
+  if (rawSaved.res === "480" && !rawSaved.resBumpedNative &&
+      window.innerWidth > 700) saved.res = "native";
+  if (!saved.resBumpedNative) { saved.resBumpedNative = true; store.save(); }
   saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
   if (typeof saved.internalLight !== "boolean") saved.internalLight = true;
   if (!saved.starId || !G.starById(saved.starId))
@@ -511,7 +516,7 @@
       const net = new L.Builder(); // drawn translucent, see drawCabin
       const glass = new L.Builder(); // dome glass, faint, see drawCabin
       shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
-        win: { x0: -2.6, x1: 2.6, y0: 2.2, y1: 3.15 }, mullions: 2,
+        win: { x0: -2.6, x1: 2.6, y0: 2.92, y1: 3.32 }, mullions: 2,
         noDoor: true, noSill: true, glass,
         domeHole: { x: 1.55, z0: -1.55, z1: 1.55 } });
       // landing capsule center: floor bowl + dome overhead
@@ -897,9 +902,9 @@
     ctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 1280, 512); // p4 phosphor on pure black
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "800 58px ui-monospace, monospace";
+    ctx.font = "800 58px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(title, 40, 76);
-    ctx.font = "700 44px ui-monospace, monospace";
+    ctx.font = "700 44px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(sub, 40, 132);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 156); ctx.lineTo(1240, 156); ctx.stroke();
@@ -908,7 +913,7 @@
   function drawGoesScreen() {
     const ctx = screenCanvases[0].getContext("2d");
     const { rgb } = screenBase(ctx, "goesnet", "guide terminal");
-    ctx.font = "700 46px ui-monospace, monospace";
+    ctx.font = "700 46px BigBlueTerm, ui-monospace, monospace";
     const left = [
       "here: " + (state.star ? state.star.code : "—"),
       state.star ? CLASS_WORDS[state.star.cls] + " star" : "",
@@ -916,10 +921,10 @@
       "lithium: " + Math.round(saved.lithium) + " g",
     ];
     const right = [
-      "guide entries live",
-      "in your notebook;",
-      "publishing comes",
-      "with the terminal graft.",
+      "status: " + statusWord(),
+      "depolarize: " + (saved.depolarize ? "on" : "off"),
+      "internal light: " + (saved.internalLight ? "on" : "off"),
+      "planets: " + (state.system ? state.system.planets.length : 0),
     ];
     left.forEach((ln, i) => ctx.fillText(ln, 40, 226 + i * 58));
     right.forEach((ln, i) => ctx.fillText(ln, 680, 226 + i * 58));
@@ -930,11 +935,17 @@
     const { P, rgb } = screenBase(ctx, "planetary map",
       state.star ? state.star.code : "—");
     const cx = 320, cy = 336;
+    // orbits stay inside the panel, above the footer divider
+    // (y=452): outer ring capped at r=100, spacing compresses
+    // as systems grow (oz dec 28: rings crossed the divider)
+    ctx.save(); ctx.beginPath(); ctx.rect(24, 168, 620, 276); ctx.clip();
     ctx.fillStyle = state.star ? rgb(tint(state.star.color)) : "#ffe9a8";
     ctx.beginPath(); ctx.arc(cx, cy, 15, 0, 7); ctx.fill();
     const planets = state.system ? state.system.planets : [];
+    const orbitStep = planets.length > 1
+      ? Math.min(24, 66 / (planets.length - 1)) : 24;
     planets.forEach((pl, i) => {
-      const r = 34 + i * 24;
+      const r = 34 + i * orbitStep;
       ctx.strokeStyle = rgb(P.screenText, 0.22); ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
       const a = i * 2.4 + state.time * 0.01;
@@ -947,8 +958,9 @@
     ctx.beginPath();
     ctx.moveTo(cx - 28, cy); ctx.lineTo(cx + 28, cy);
     ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy + 28); ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 42px ui-monospace, monospace";
+    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
     // list ends well above the footer: 5 rows at 46px spacing
     // from y=224, last baseline 408; footer below its divider
     const listed = planets.length > 5 ? 4 : planets.length;
@@ -958,7 +970,7 @@
       ctx.fillText("+ " + (planets.length - 4) + " more", 680, 224 + 4 * 46);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
-    ctx.font = "700 42px ui-monospace, monospace";
+    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(statusWord() + " · capsule ready", 680, 492);
   }
   function drawChartScreens() {
@@ -980,14 +992,14 @@
         ctx.beginPath(); ctx.arc(x, y, 26, 0, 7); ctx.stroke(); }
       if ((here || labelled < 3) && Math.hypot(dx, dz) < 0.5) {
         ctx.fillStyle = rgb(P.screenText, 0.95);
-        ctx.font = "700 42px ui-monospace, monospace";
+        ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
         ctx.fillText(st.code, x + 22, y + 14); labelled++;
       }
     }
     ctx.fillStyle = rgb(P.screenText);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
-    ctx.font = "700 42px ui-monospace, monospace";
+    ctx.font = "700 42px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
       statusWord() + " · e for chart", 40, 492);
     if (cabin && cabin.quads)
@@ -1024,9 +1036,9 @@
     ctx.fillRect(0, 0, 2048, 768);
     ctx.shadowBlur = 0;
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 80px ui-monospace, monospace";
+    ctx.font = "700 80px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 64, 96);
-    ctx.font = "700 52px ui-monospace, monospace";
+    ctx.font = "700 52px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
@@ -1045,20 +1057,20 @@
       const flash = flashing && i === con.flashRow;
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "800 " : "700 ") + "58px ui-monospace, monospace";
+      ctx.font = (hot ? "800 " : "700 ") + "58px BigBlueTerm, ui-monospace, monospace";
       ctx.fillText(row.label, 76, y);
       ctx.globalAlpha = 1;
     });
     // info area right of the rows: values live here, never in box
     const selRow = rows[con.sel];
-    ctx.font = "700 52px ui-monospace, monospace";
+    ctx.font = "700 52px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(selRow ? "▸ " + selRow.label : "", 1160, 252);
     if (selRow && selRow.value) ctx.fillText(selRow.value, 1160, 322);
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 1160, 442);
     ctx.fillText(statusWord(), 1160, 512);
     if (state.star) ctx.fillText(state.star.code, 1160, 582);
     ctx.textAlign = "right";
-    ctx.font = "700 54px ui-monospace, monospace";
+    ctx.font = "700 54px BigBlueTerm, ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1984, 716);
     ctx.textAlign = "left";
     con.dirty = false;
@@ -2341,13 +2353,18 @@
   state.cabin.yaw = cabin.spawnYaw; state.cabin.pitch = -0.02;
   enterSystem(G.starById(saved.starId), false);
   drawConsole(); drawChartScreens();
+  // terminal font arrives async: redraw panels in BigBlueTerm
+  // once it lands (first paint may use the monospace fallback)
+  if (document.fonts && document.fonts.load)
+    document.fonts.load('58px "BigBlueTerm"').then(() => {
+      drawConsole(); drawChartScreens();
+    }).catch(() => {});
   applyResolution();
   syncSoundButton();
   syncHud();
   showReadout(state.star.code, [
     CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length + " planets",
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
-    "chart when you are ready to leave · preferences at the terminal",
   ]);
   window.NoctisDebug = { state, stationNear, updatePrompt, con, updateCabin, keys,
     consoleRows, consoleActivate, consoleGaze, interact, saved,

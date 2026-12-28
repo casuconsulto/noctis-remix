@@ -1,3 +1,8 @@
+@font-face {
+  font-family: "BigBlueTerm";
+  src: url("BigBlueTerm.woff2") format("woff2");
+  font-display: swap;
+}
 /* visual styles: hud palette follows the cabin style.
    drifter is the default — the original ship's green-on-dark. */
 :root, body[data-style="drifter"] {
@@ -7,7 +12,7 @@
   --btn-active: rgba(38, 66, 40, 0.85);
   --border: rgba(159, 232, 112, 0.4); --border-soft: rgba(159, 232, 112, 0.35);
   --label: #cfe3c0; --label-sel: #ffe9a8; --shadow: #000;
-  --radius: 6px; --border-w: 1px; --font: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px; --border-w: 1px; --font: "BigBlueTerm", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --fade: #fff8e8;
 }
 body[data-style="house"] {
