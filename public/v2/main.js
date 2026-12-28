@@ -366,7 +366,7 @@
       } else
         hull.box([0, h, (z0 + z1) / 2], [hw + 0.12, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
       if (i > 0 && !(hole && z0 > hole.z0 && z0 < hole.z1))
-        b.box([0, h - 0.09, z0], [hw, 0.02, 0.02], P.wallDark);
+        b.box([0, h - 0.09, z0], [hw, 0.008, 0.008], P.wall);
     }
     e.box([0, h - 0.06, midZ], [0.14, 0.02, depth * 0.36], P.light);
     // side walls: smoked-glass-capable panels, solid posts between
@@ -377,7 +377,7 @@
           [0.06, h / 2 + 0.06, (z1 - z0) / 2 + 0.01], P.wall);
         hull.box([side * (hw + 0.06), h * 0.72, (z0 + z1) / 2],
           [0.065, 0.03, (z1 - z0) / 2 + 0.01], P.wallDark);
-        if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.02, h / 2, 0.02], P.wallDark);
+        if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.006, h / 2, 0.006], P.wall);
       }
       b.box([side * (hw - 0.02), 0.5, midZ], [0.025, 0.025, depth / 2], P.trim);
       b.box([side * (hw - 0.02), h - 0.12, midZ], [0.025, 0.025, depth / 2], P.trim);
@@ -389,7 +389,7 @@
       const x0 = -bw + i * bw * 2 / bcols, x1 = -bw + (i + 1) * bw * 2 / bcols;
       hull.box([(x0 + x1) / 2, h / 2, back + 0.06],
         [(x1 - x0) / 2 + 0.01, h / 2 + 0.06, 0.06], P.wall);
-      if (i > 0) b.box([x0, h / 2, back - 0.02], [0.02, h / 2, 0.02], P.wallDark);
+      if (i > 0) b.box([x0, h / 2, back - 0.02], [0.006, h / 2, 0.006], P.wall);
     }
     if (!o.noDoor) b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
     if (!o.noDoor) { b.box([o.doorX || -hw + 0.8, 1.05, back - 0.05], [0.38, 0.98, 0.02], P.frame);
@@ -412,8 +412,10 @@
     const mull = o.mullions == null ? 2 : o.mullions;
     for (let i = 1; i <= mull; i++) {
       const x = w.x0 + (w.x1 - w.x0) * i / (mull + 1);
-      b.box([x, (w.y0 + w.y1) / 2, front], [0.012, (w.y1 - w.y0) / 2, 0.015], P.wallDark);
+      b.box([x, (w.y0 + w.y1) / 2, front], [0.006, (w.y1 - w.y0) / 2, 0.008], P.frame);
     }
+    if (o.glass) o.glass.box([(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, front - 0.01],
+      [(w.x1 - w.x0) / 2, (w.y1 - w.y0) / 2, 0.008], [0.4, 0.55, 0.65]);
     if (!o.noSill) b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
       [(w.x1 - w.x0) / 2, 0.04, 0.16], P.trim); // sill
   }
@@ -485,12 +487,15 @@
       const glass = new L.Builder(); // dome glass, faint, see drawCabin
       shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
         win: { x0: -2.6, x1: 2.6, y0: 2.2, y1: 3.15 }, mullions: 2,
-        noDoor: true, noSill: true,
+        noDoor: true, noSill: true, glass,
         domeHole: { x: 1.55, z0: -1.55, z1: 1.55 } });
       // landing capsule center: floor bowl + dome overhead
-      b.cylinder([0, 0, 0], 1.8, 1.8, 0.14, 36, P.wallDark, P.frame);
-      b.cylinder([0, 0.14, 0], 1.55, 1.55, 0.04, 36, P.frame, P.wallDark);
-      e.cylinder([0, 0.18, 0], 1.82, 1.82, 0.03, 36, P.screenText);
+      // bowl is walkable floor (source: walk across it), sunk
+      // flush with the deck — a rim ring and a shallow dish the
+      // pilot crosses, not a platform blocking the room's centre
+      b.cylinder([0, 0, 0], 1.8, 1.8, 0.035, 36, P.wallDark, P.frame);
+      b.cylinder([0, 0.035, 0], 1.55, 1.55, 0.015, 36, P.frame, P.wallDark);
+      e.cylinder([0, 0.05, 0], 1.82, 1.82, 0.012, 36, P.screenText);
       // dome is a section on top of the ship: glass cap over the
       // ceiling skylight, faint subdivision only — no dark ribs
       // or bands slashing across the view (oz dec 28)
@@ -513,11 +518,11 @@
       // capsule net: floor to ceiling around the bowl, the pilot
       // walks around it; the fuel orb hangs inside it (drawn live,
       // its size/flash is the lithium gauge)
-      // fine net, not planks: 12 ribs, near-black, drawn at low
+      // fine net, not planks: 8 ribs, near-black, drawn at low
       // alpha so sightlines to display/screens stay clear
       const netCol = [0.13, 0.15, 0.16];
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * Math.PI * 2;
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
         net.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
           0.003, 0.003, 3.22, 5, netCol);
       }
@@ -627,8 +632,12 @@
         // walk the whole ship: bounds near the hull, no invisible
         // wall a metre short of every bulkhead (oz dec 28)
         bounds: { x: 3.38 * S, z0: -2.95 * S, z1: 2.9 * S },
-        solids: [[0, 0, 1.8 * S + 0.25], [-3.25 * S, -1.9 * S, 0.95],
-          [-3.25 * S, 0.4 * S, 0.95], [-3.25 * S, 2.3 * S, 0.95]],
+        // no centre solid: bowl + net are walkable/crossable,
+        // the whole floor plan is the pilot's (oz dec 28).
+        // only the storage niches against the left wall block.
+        solids: [[-3.25 * S, -1.9 * S, 0.7],
+          [-3.25 * S, 0.4 * S, 0.7], [-3.25 * S, 2.3 * S, 0.7]],
+        bowlR: 1.8 * S,
         walkSpeed: 2.4, holoScale: S * 0.8,
         // spawn back-left, as in the manual interior shot: looking
         // across the room past the orb to display and screens
@@ -1018,6 +1027,7 @@
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
       holo: room.holo, stations: room.stations,
       walkSpeed: room.walkSpeed || 1.82, holoScale: room.holoScale || 1,
+      bowlR: room.bowlR || 0,
       console: room.console, consoleQuad: makeConsoleQuad(room.console),
       quadSpecs: room.quads || [],
       quads: (room.quads || []).map((q) =>
@@ -1353,7 +1363,11 @@
       state.cabin.pos[2] = clamp(state.cabin.pos[2], cabin.bounds.z0, cabin.bounds.z1);
     }
     // head-bob, barely: a lived-in sway, not a bounce
-    state.cabin.pos[1] = 1.62 + Math.sin(state.time * 1.7) * 0.006 +
+    // shallow dip crossing the capsule bowl: floor, not a wall
+    const bowlDip = cabin.bowlR
+      ? 0.1 * smooth(clamp(1 - Math.hypot(state.cabin.pos[0], state.cabin.pos[2]) / cabin.bowlR, 0, 1))
+      : 0;
+    state.cabin.pos[1] = 1.62 - bowlDip + Math.sin(state.time * 1.7) * 0.006 +
       (l > 0.1 ? Math.sin(state.time * 7) * 0.012 : 0);
     // the ship drifts very slowly when nobody is flying it
     state.ship.vel = state.ship.vel.map((v) => v * Math.exp(-dt * 0.05));
@@ -1632,7 +1646,7 @@
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
     if (cabin.net) renderer.draw(cabin.net, { vp: vpCabin, camPos, lightDir,
-      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.22 });
+      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.12 });
     // dome glass: faint cap over the skylight, space through it
     // whether or not the hull is depolarized
     if (cabin.glass) renderer.draw(cabin.glass, { vp: vpCabin, camPos, lightDir,
@@ -2256,7 +2270,7 @@
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
     "chart when you are ready to leave · preferences at the terminal",
   ]);
-  window.NoctisDebug = { state, stationNear, updatePrompt, con,
+  window.NoctisDebug = { state, stationNear, updatePrompt, con, updateCabin, keys,
     consoleRows, consoleActivate, consoleGaze, interact, saved,
     get cabin() { return cabin; } };
   requestAnimationFrame(frame);
