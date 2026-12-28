@@ -588,9 +588,17 @@
           b.box([x + 0.57, 0.58 + r * 1.12, 3.01], [0.55, 0.53, 0.012],
             mosaic[(i + r + 1) % 3]);
       }
-      // right wall mosaic only clear of the chart screens
-      for (const z of [-2.95, 2.95]) for (let r = 0; r < 3; r++)
-        b.box([3.51, 0.58 + r * 1.12, z], [0.012, 0.53, 0.4],
+      // right wall mosaic only clear of the trio panels: skip
+      // zone = quad bounds + margin. trio quads (pre-scale) span
+      // z -2.725..-1.175 / -0.775..0.775 / 1.175..2.725, so the
+      // only clear wall is the end slivers; the old z=+-2.95
+      // half-0.4 slabs overlapped the edge quads and, sitting
+      // proud of the quad plane, occluded their edges as grey
+      // slabs (oz dec 28). same rule audited all interiors:
+      // house poster, clean cubes, arcade neon all clear their
+      // console/chart quads by >0.4m.
+      for (const z of [-2.93, 2.93]) for (let r = 0; r < 3; r++)
+        b.box([3.525, 0.58 + r * 1.12, z], [0.008, 0.53, 0.09],
           mosaic[r % 3]);
       for (const z of [-2.2, 2.2]) // ceiling beams, clear of the dome
         b.box([0, 3.3, z], [3.54, 0.02, 0.02], P.wallDark);
@@ -851,7 +859,7 @@
   // the original: gaze at a row, click/e to change it; tap a row on
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
-  consoleCanvas.width = 2048; consoleCanvas.height = 768;
+  consoleCanvas.width = 2560; consoleCanvas.height = 960;
   const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0,
     flashRow: -1, flashUntil: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
@@ -877,18 +885,21 @@
   // terminal / chart / planetary map. one canvas each, labeled.
   const screenCanvases = [0, 1, 2].map(() => {
     const c = document.createElement("canvas");
-    c.width = 1280; c.height = 512; return c;
+    c.width = 1920; c.height = 768; return c;
   });
   const chartCanvas = screenCanvases[1];
   const PHOS = [0.3, 1, 0.45]; // p4 phosphor, all terminals
   function screenBase(ctx, title, sub) {
     const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
+    // 1.5x backing store, logical layout stays 1280x512: glyphs
+    // rasterize finer, less glow-blur at reading distance
+    ctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 1280, 512); // p4 phosphor on pure black
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 58px ui-monospace, monospace";
+    ctx.font = "800 58px ui-monospace, monospace";
     ctx.fillText(title, 40, 76);
-    ctx.font = "600 44px ui-monospace, monospace";
+    ctx.font = "700 44px ui-monospace, monospace";
     ctx.fillText(sub, 40, 132);
     ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(40, 156); ctx.lineTo(1240, 156); ctx.stroke();
@@ -897,7 +908,7 @@
   function drawGoesScreen() {
     const ctx = screenCanvases[0].getContext("2d");
     const { rgb } = screenBase(ctx, "goesnet", "guide terminal");
-    ctx.font = "600 46px ui-monospace, monospace";
+    ctx.font = "700 46px ui-monospace, monospace";
     const left = [
       "here: " + (state.star ? state.star.code : "—"),
       state.star ? CLASS_WORDS[state.star.cls] + " star" : "",
@@ -910,8 +921,8 @@
       "publishing comes",
       "with the terminal graft.",
     ];
-    left.forEach((ln, i) => ctx.fillText(ln, 40, 232 + i * 66));
-    right.forEach((ln, i) => ctx.fillText(ln, 680, 232 + i * 66));
+    left.forEach((ln, i) => ctx.fillText(ln, 40, 226 + i * 58));
+    right.forEach((ln, i) => ctx.fillText(ln, 680, 226 + i * 58));
     ctx.fillText("> " + (Math.sin(state.time * 3) > 0 ? "_" : " "), 40, 486);
   }
   function drawLandingScreen() {
@@ -937,11 +948,18 @@
     ctx.moveTo(cx - 28, cy); ctx.lineTo(cx + 28, cy);
     ctx.moveTo(cx, cy - 28); ctx.lineTo(cx, cy + 28); ctx.stroke();
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 44px ui-monospace, monospace";
-    planets.slice(0, 5).forEach((pl, i) =>
-      ctx.fillText(pl.code + "  " + pl.kind, 680, 232 + i * 56));
-    ctx.font = "700 44px ui-monospace, monospace";
-    ctx.fillText(statusWord() + " · capsule ready", 680, 486);
+    ctx.font = "700 42px ui-monospace, monospace";
+    // list ends well above the footer: 5 rows at 46px spacing
+    // from y=224, last baseline 408; footer below its divider
+    const listed = planets.length > 5 ? 4 : planets.length;
+    planets.slice(0, listed).forEach((pl, i) =>
+      ctx.fillText(pl.code + "  " + pl.kind, 680, 224 + i * 46));
+    if (planets.length > 5)
+      ctx.fillText("+ " + (planets.length - 4) + " more", 680, 224 + 4 * 46);
+    ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
+    ctx.font = "700 42px ui-monospace, monospace";
+    ctx.fillText(statusWord() + " · capsule ready", 680, 492);
   }
   function drawChartScreens() {
     drawGoesScreen(); drawLandingScreen();
@@ -954,7 +972,7 @@
       if (!state.star) break;
       const dx = (st.pos[0] - state.star.pos[0]) / 62, dz = (st.pos[2] - state.star.pos[2]) / 62;
       const x = 640 + dx * 560, y = 336 + dz * 150;
-      if (x < 24 || x > 1256 || y < 176 || y > 470) continue;
+      if (x < 24 || x > 1256 || y < 176 || y > 432) continue;
       const here = st.id === state.star.id;
       ctx.fillStyle = here ? "#ffe9a8" : rgb(tint(st.color));
       ctx.beginPath(); ctx.arc(x, y, here ? 13 : 9, 0, 7); ctx.fill();
@@ -967,9 +985,11 @@
       }
     }
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 46px ui-monospace, monospace";
+    ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(40, 452); ctx.lineTo(1240, 452); ctx.stroke();
+    ctx.font = "700 42px ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
-      statusWord() + " · e for chart", 40, 486);
+      statusWord() + " · e for chart", 40, 492);
     if (cabin && cabin.quads)
       for (const q of cabin.quads) renderer.updateTexture(q);
   }
@@ -998,6 +1018,7 @@
     const ctx = consoleCanvas.getContext("2d");
     const P = Object.assign({}, theme().pal, { screenText: PHOS });
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
+    ctx.setTransform(1.25, 0, 0, 1.25, 0, 0); // finer raster, same layout
     ctx.clearRect(0, 0, 2048, 768);
     ctx.fillStyle = "#000"; // p4 phosphor on pure black
     ctx.fillRect(0, 0, 2048, 768);
@@ -1005,7 +1026,7 @@
     ctx.fillStyle = rgb(P.screenText);
     ctx.font = "700 80px ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 64, 96);
-    ctx.font = "600 52px ui-monospace, monospace";
+    ctx.font = "700 52px ui-monospace, monospace";
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
@@ -1030,7 +1051,7 @@
     });
     // info area right of the rows: values live here, never in box
     const selRow = rows[con.sel];
-    ctx.font = "600 52px ui-monospace, monospace";
+    ctx.font = "700 52px ui-monospace, monospace";
     ctx.fillText(selRow ? "▸ " + selRow.label : "", 1160, 252);
     if (selRow && selRow.value) ctx.fillText(selRow.value, 1160, 322);
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 1160, 442);

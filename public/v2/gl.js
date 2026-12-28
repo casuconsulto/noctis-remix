@@ -225,19 +225,19 @@
       out vec4 outColor;
       void main() {
         vec2 uv = vUV - 0.5;
-        uv *= 1.0 + dot(uv, uv) * 0.045; // slight barrel
+        uv *= 1.0 + dot(uv, uv) * 0.02; // slight barrel
         uv += 0.5;
         // occasional tracking wobble, barely there
-        uv.x += sin(uv.y * 60.0 + uTime * 7.0) * 0.00035 *
+        uv.x += sin(uv.y * 60.0 + uTime * 7.0) * 0.00015 *
           smoothstep(0.92, 1.0, sin(uTime * 0.37));
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
           outColor = vec4(0.0, 0.0, 0.0, 1.0); return;
         }
         vec4 c = texture(uTex, uv);
-        float scan = 0.93 + 0.07 * sin(uv.y * 900.0);
+        float scan = 0.975 + 0.025 * sin(uv.y * 900.0);
         vec2 d = vUV - 0.5;
-        float vig = 1.0 - dot(d, d) * 0.55;
-        float glow = 1.0 + max(c.g - 0.55, 0.0) * 0.35;
+        float vig = 1.0 - dot(d, d) * 0.3;
+        float glow = 1.0 + max(c.g - 0.55, 0.0) * 0.12;
         outColor = vec4(c.rgb * scan * vig * glow, 1.0);
       }`;
     const tprog = gl.createProgram();
