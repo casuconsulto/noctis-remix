@@ -1022,9 +1022,9 @@
   function drawCabin(vpCabin, camPos) {
     renderer.clearDepth();
     const lightDir = [0.25, 0.9, 0.35];
-    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, ambient: theme().cabinAmbient });
+    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, ambient: theme().cabinAmbient, noCull: true }); // walls solid from inside (oz dec 28)
     renderer.draw(cabin.emissive, { vp: vpCabin, camPos, lightDir,
-      ambient: 1, emissive: 1 });
+      ambient: 1, emissive: 1, noCull: true });
     // chart hologram: nearby stars turning slowly over the table
     const stars = state.chart.stars.slice(0, 90);
     const data = new Float32Array(stars.length * 9);
