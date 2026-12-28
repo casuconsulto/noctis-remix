@@ -145,7 +145,7 @@
     orbit: null,
     target: null, // {kind:'planet'|'star', planet?, dist}
     readout: null,
-    fov: 1.15,
+    fov: 0.85, // source dpp=200, 306x180 view: ~48deg vertical
     shake: 0,
   };
 
@@ -493,6 +493,7 @@
         solids: [],
         spawn: [0, 1.62, 2.55], helmEye: [0, 2.5, -2.55], // helm eye in window band above display
         holo: [0, 1.15, 0],
+        console: { c: [0, 1.35, -3.02], w: 5.5, h: 1.7, n: [0, 0, 1] },
         stations: [
           { id: "terminal", label: "main display", pos: [0, 1.42, -2.9], r: 2.2 },
           { id: "chart", label: "chart screen", pos: [3.2, 1.67, -0.36], r: 1.6 },
@@ -549,6 +550,7 @@
           [0.7, 2.3, 0.85], [-1.9, 1.2, 0.6]],
         spawn: [0, 1.62, 1.4], helmEye: [0, 1.62, -2.3],
         holo: [-1.55, 1.32, -0.7],
+        console: { c: [2.06, 1.42, -1.5], w: 1.1, h: 0.85, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5 },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
@@ -592,6 +594,7 @@
           [-0.6, 2.55, 0.8]],
         spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
         holo: [-2.15, 1.75, -0.6],
+        console: { c: [2.36, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7 },
           { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
@@ -641,6 +644,7 @@
           [0.6, 2.15, 0.8], [0, -2.55, 0.8]],
         spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
         holo: [-1.35, 1.55, -0.9],
+        console: { c: [1.72, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4 },
           { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
@@ -648,13 +652,142 @@
         ] };
     },
   };
+
+  // ---------- diegetic console ----------
+  // preferences live on the ship's own display, in universe, as in
+  // the original: gaze at a row, click/e to change it; tap a row on
+  // touch; arrows + enter. the DOM panel is fallback only.
+  const consoleCanvas = document.createElement("canvas");
+  consoleCanvas.width = 1024; consoleCanvas.height = 512;
+  const con = { page: "status", sel: 0, gaze: -1, dirty: true, clock: 0 };
+  const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
+  const RES_ORDER = ["180", "270", "360", "native"];
+  function consoleRows() {
+    if (con.page === "prefs") return [
+      { label: "cabin style", value: theme().label, act: "style" },
+      { label: "depolarize hull", value: saved.depolarize ? "on" : "off", act: "depolarize" },
+      { label: "sound", value: saved.sound ? "on" : "off", act: "sound" },
+      { label: "render height", value: saved.res, act: "res" },
+      { label: "look sensitivity", value: String(saved.look), act: "look" },
+      { label: "back", value: "", act: "back" },
+    ];
+    return [
+      { label: "flight control drive", value: statusWord(), act: "chart" },
+      { label: "onboard devices", value: state.system.planets.length + " planets", act: "chart" },
+      { label: "preferences", value: "depolarize " + (saved.depolarize ? "on" : "off"), act: "prefs" },
+      { label: "take the helm", value: "direct control", act: "helm" },
+    ];
+  }
+  function makeConsoleQuad(spec) {
+    if (!spec) return null;
+    const n = spec.n;
+    const right = [n[2], 0, -n[0]]; // up x normal, screen-right
+    const corner = (sx, sy) => [
+      spec.c[0] + right[0] * sx * spec.w / 2,
+      spec.c[1] + sy * spec.h / 2,
+      spec.c[2] + right[2] * sx * spec.w / 2];
+    return renderer.texturedQuad(
+      [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
+      consoleCanvas);
+  }
+  function drawConsole() {
+    const ctx = consoleCanvas.getContext("2d");
+    const P = theme().pal;
+    const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
+    ctx.fillStyle = rgb(P.screen.map((v) => v * 0.55));
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.strokeStyle = rgb(P.screenText, 0.5); ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, 1004, 492);
+    ctx.fillStyle = rgb(P.screenText);
+    ctx.font = "600 44px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 48, 72);
+    ctx.font = "30px ui-monospace, monospace";
+    ctx.globalAlpha = 0.85;
+    ctx.fillText(con.page === "prefs"
+      ? "gaze a row · click / e · arrows + enter"
+      : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
+        " planets · " + statusWord(), 48, 118);
+    ctx.globalAlpha = 1;
+    const rows = consoleRows();
+    rows.forEach((row, i) => {
+      const y = 150 + i * 58;
+      const hot = i === con.gaze || (con.gaze < 0 && i === con.sel);
+      if (hot) {
+        ctx.fillStyle = rgb(P.screenText, 0.28);
+        ctx.fillRect(36, y - 38, 952, 52);
+        ctx.strokeStyle = rgb(P.screenText); ctx.lineWidth = 3;
+        ctx.strokeRect(36, y - 38, 952, 52);
+      }
+      ctx.fillStyle = rgb(P.screenText);
+      ctx.font = (hot ? "700 " : "") + "36px ui-monospace, monospace";
+      ctx.fillText((hot ? "> " : "  ") + row.label, 56, y);
+      ctx.textAlign = "right";
+      ctx.fillText(row.value, 968, y);
+      ctx.textAlign = "left";
+    });
+    con.dirty = false;
+    if (cabin && cabin.consoleQuad) renderer.updateTexture(cabin.consoleQuad);
+  }
+  // ray vs console plane -> row index or -1. ray from eye along dir.
+  function consoleHit(eye, dir) {
+    const spec = cabin.console;
+    if (!spec) return -1;
+    const n = spec.n;
+    const denom = dir[0]*n[0] + dir[1]*n[1] + dir[2]*n[2];
+    if (denom > -0.05) return -1; // facing away / edge-on
+    const rel = spec.c.map((v, i) => v - eye[i]);
+    const t = (rel[0]*n[0] + rel[1]*n[1] + rel[2]*n[2]) / denom;
+    if (t < 0 || t > 7) return -1;
+    const hit = eye.map((v, i) => v + dir[i] * t);
+    const right = [n[2], 0, -n[0]];
+    const u = ((hit[0]-spec.c[0])*right[0] + (hit[2]-spec.c[2])*right[2]) / spec.w + 0.5;
+    const v = (hit[1] - spec.c[1]) / spec.h + 0.5;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
+    const canvasY = (1 - v) * 512;
+    const row = Math.floor((canvasY - 112) / 58);
+    return row >= 0 && row < consoleRows().length ? row : -1;
+  }
+  function consoleGaze() {
+    if (state.mode !== "cabin") return -1;
+    return consoleHit(state.cabin.pos,
+      L.forward(state.cabin.yaw, state.cabin.pitch));
+  }
+  function consoleActivate(i, dirSign) {
+    const rows = consoleRows();
+    if (i < 0 || i >= rows.length) return false;
+    con.sel = i;
+    const act = rows[i].act;
+    const step = dirSign || 1;
+    if (act === "prefs") { con.page = "prefs"; con.sel = 0; }
+    else if (act === "back") { con.page = "status"; con.sel = 2; }
+    else if (act === "chart") { toggleChart(); }
+    else if (act === "helm") { toggleHelm(); }
+    else if (act === "style") {
+      const next = STYLE_ORDER[(STYLE_ORDER.indexOf(saved.style) + step + 4) % 4];
+      applyStyle(next);
+    } else if (act === "depolarize") {
+      saved.depolarize = !saved.depolarize; store.save();
+      flashStatus(saved.depolarize ? "depolarize acquired" : "depolarize disabled", 5);
+    } else if (act === "sound") {
+      $("btn-sound").click();
+    } else if (act === "res") {
+      saved.res = RES_ORDER[(RES_ORDER.indexOf(saved.res) + step + 4) % 4];
+      store.save(); applyResolution();
+    } else if (act === "look") {
+      saved.look = clamp(saved.look + step * 10, 40, 220); store.save();
+    }
+    con.dirty = true;
+    return true;
+  }
+
   function buildCabin() {
     const P = theme().pal;
     const room = INTERIORS[theme().furniture](P);
     return { solid: renderer.mesh(room.b), hull: renderer.mesh(room.hull),
       emissive: renderer.mesh(room.e), bounds: room.bounds,
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
-      holo: room.holo, stations: room.stations };
+      holo: room.holo, stations: room.stations,
+      console: room.console, consoleQuad: makeConsoleQuad(room.console) };
   }
 
   let cabin = buildCabin();
@@ -671,6 +804,18 @@
 
   window.addEventListener("keydown", (ev) => {
     if (ev.repeat) return;
+    if (state.mode === "cabin" && con.page === "prefs" &&
+        ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Enter","Escape"].includes(ev.code)) {
+      const rows = consoleRows();
+      if (ev.code === "ArrowUp") con.sel = (con.sel + rows.length - 1) % rows.length;
+      else if (ev.code === "ArrowDown") con.sel = (con.sel + 1) % rows.length;
+      else if (ev.code === "ArrowLeft") consoleActivate(con.sel, -1);
+      else if (ev.code === "ArrowRight" || ev.code === "Enter") consoleActivate(con.sel, 1);
+      else if (ev.code === "Escape") { con.page = "status"; con.sel = 2; }
+      con.gaze = -1; con.dirty = true;
+      ev.preventDefault();
+      return;
+    }
     keys[ev.code] = true;
     if (ev.code === "KeyM" || ev.code === "KeyC") toggleChart();
     if (ev.code === "KeyB") brake();
@@ -686,6 +831,10 @@
 
   const canvas = $("view");
   canvas.addEventListener("click", () => {
+    if (pointerLocked && state.mode === "cabin") {
+      const gaze = consoleGaze();
+      if (gaze >= 0) { consoleActivate(gaze, 1); return; }
+    }
     if (!isTouch && (state.mode === "cabin" || state.mode === "helm") &&
         document.pointerLockElement !== canvas)
       canvas.requestPointerLock();
@@ -702,7 +851,7 @@
     const s = 0.0021 * (saved.look / 100);
     if (state.mode === "cabin") {
       state.cabin.yaw -= dx * s;
-      state.cabin.pitch = clamp(state.cabin.pitch - dy * s, -1.35, 1.35);
+      state.cabin.pitch = clamp(state.cabin.pitch - dy * s, -0.79, 0.79); // source pitch clamp +-44.9deg
     } else if (state.mode === "helm") {
       steer(dx * s, dy * s);
     } else if (state.mode === "chart") {
@@ -833,11 +982,19 @@
     return best;
   }
   function interact() {
+    const st0 = stationNear();
+    // at the terminal with status showing, e opens preferences on
+    // the console; gaze+click picks rows directly
+    if (st0 && st0.id === "terminal" && con.page === "status") {
+      con.page = "prefs"; con.sel = 0; con.dirty = true; return;
+    }
+    const gaze = consoleGaze();
+    if (gaze >= 0 && consoleActivate(gaze, 1)) return;
     const st = stationNear();
     if (!st) return;
     if (st.id === "chart") toggleChart();
     else if (st.id === "helm") toggleHelm();
-    else if (st.id === "terminal") openSettings(true);
+    else if (st.id === "terminal") { con.page = "prefs"; con.sel = 0; con.dirty = true; }
   }
   function startDrive() {
     const target = state.chart.selected;
@@ -1085,7 +1242,7 @@
     // portrait: widen vertical fov so horizontal doesn't tunnel
     // (390x844 was ~31deg across; this lands ~55deg, capped)
     const fovy = aspect >= 1 ? fov
-      : Math.min(1.85, 2 * Math.atan(Math.tan(fov / 2) / Math.pow(aspect, 0.85)));
+      : Math.min(1.45, 2 * Math.atan(Math.tan(fov / 2) / Math.pow(aspect, 0.85)));
     return L.mul(L.perspective(fovy, aspect, near, far),
       L.viewFrom(eye, yaw, pitch, roll));
   }
@@ -1198,6 +1355,7 @@
     else
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
         ambient: theme().cabinAmbient, noCull: true });
+    if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
     // chart hologram: nearby stars turning slowly over the table
     const stars = state.chart.stars.slice(0, 90);
     const data = new Float32Array(stars.length * 9);
@@ -1284,7 +1442,7 @@
     if (mode === "drive") {
       const t = state.drive.t;
       const surge = Math.sin(clamp(t, 0, 1) * Math.PI);
-      fov = state.fov + surge * surge * 0.5;
+      fov = state.fov + surge * surge * 0.22;
       shakeAmp = surge * 0.008;
     } else if (mode === "helm") {
       fov = state.fov + clamp(speed / 950, 0, 1) * 0.16;
@@ -1494,7 +1652,9 @@
     let text = "";
     if (state.mode === "cabin") {
       const st = stationNear();
-      if (st) text = (isTouch ? "tap — " : "e — ") + st.label +
+      if (con.gaze >= 0) text = (isTouch ? "tap row — " : "click / e — ") +
+        consoleRows()[con.gaze].label;
+      else if (st) text = (isTouch ? "tap — " : "e — ") + st.label +
         (st.id === "terminal" ? " · preferences" : "");
       else if (!isTouch && !pointerLocked) text = "click to look · wasd walk · m chart · f helm";
       else if (!isTouch) text = "wasd walk · face a station, e to use · m chart · f helm";
@@ -1555,7 +1715,22 @@
       }
       return;
     }
-    if (state.mode === "cabin" && stationNear()) { interact(); return; }
+    if (state.mode === "cabin") {
+      // tap ray through the tapped point, console rows first
+      const aspect = canvas.width / Math.max(canvas.height, 1);
+      const ndcX = (x / window.innerWidth) * 2 - 1;
+      const ndcY = 1 - (y / window.innerHeight) * 2;
+      const tanH = Math.tan(state.fov / 2);
+      const fwd = L.forward(state.cabin.yaw, state.cabin.pitch);
+      const right = [Math.cos(state.cabin.yaw), 0, -Math.sin(state.cabin.yaw)];
+      const up = [right[1]*fwd[2]-right[2]*fwd[1],
+        right[2]*fwd[0]-right[0]*fwd[2], right[0]*fwd[1]-right[1]*fwd[0]];
+      const dir = [0,1,2].map((i) => fwd[i] +
+        right[i] * ndcX * tanH * aspect + up[i] * ndcY * tanH);
+      const row = consoleHit(state.cabin.pos, dir);
+      if (row >= 0 && consoleActivate(row, 1)) return;
+      if (stationNear()) { interact(); return; }
+    }
     if (state.mode === "helm" || state.mode === "cabin") {
       // tap a planet through the window to read it
       const view = viewAngles();
@@ -1703,6 +1878,11 @@
     last = now;
     dt = clamp(dt, 0.0001, 0.05);
     update(dt);
+    const gaze = consoleGaze();
+    if (gaze !== con.gaze) { con.gaze = gaze; con.dirty = true; }
+    con.clock += dt;
+    if (con.clock > 0.5) { con.clock = 0; con.dirty = true; }
+    if (con.dirty) drawConsole();
     render();
     audioTick(dt);
     hudClock += dt;
@@ -1717,6 +1897,7 @@
   document.body.dataset.style = saved.style;
   state.cabin.pos = cabin.spawn.slice();
   enterSystem(G.starById(saved.starId), false);
+  drawConsole();
   applyResolution();
   syncSoundButton();
   syncHud();

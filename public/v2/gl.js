@@ -203,6 +203,29 @@
     for (const name of ["uMVP","uModel","uPointSize","uLightDir","uCamPos",
       "uAmbient","uEmissive","uAlpha","uFogColor","uFogNear","uFogFar"])
       this.u[name] = gl.getUniformLocation(prog, name);
+    // textured-quad program for in-world display planes (canvas
+    // texture, readable text on the ship's own screens)
+    const TVERT = `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec2 aUV;
+      uniform mat4 uMVP;
+      out vec2 vUV;
+      void main() { vUV = aUV; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+    const TFRAG = `#version 300 es
+      precision mediump float;
+      in vec2 vUV;
+      uniform sampler2D uTex;
+      out vec4 outColor;
+      void main() { outColor = texture(uTex, vUV); }`;
+    const tprog = gl.createProgram();
+    gl.attachShader(tprog, compile(gl.VERTEX_SHADER, TVERT));
+    gl.attachShader(tprog, compile(gl.FRAGMENT_SHADER, TFRAG));
+    gl.linkProgram(tprog);
+    if (!gl.getProgramParameter(tprog, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(tprog));
+    this.tprog = tprog;
+    this.tu = { uMVP: gl.getUniformLocation(tprog, "uMVP"),
+      uTex: gl.getUniformLocation(tprog, "uTex") };
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
@@ -297,6 +320,58 @@
     gl.bindVertexArray(null);
     if (opts.noCull) gl.enable(gl.CULL_FACE);
     if (opts.blend) { gl.disable(gl.BLEND); gl.depthMask(true); }
+  };
+
+  // quad from 4 corners (bl, br, tr, tl) with uvs; canvas texture
+  // re-uploaded on update() when the display content changes.
+  Renderer.prototype.texturedQuad = function (corners, canvasEl) {
+    const gl = this.gl;
+    const [bl, br, tr, tl] = corners;
+    const data = new Float32Array([
+      ...bl, 0, 1, ...br, 1, 1, ...tr, 1, 0,
+      ...bl, 0, 1, ...tr, 1, 0, ...tl, 0, 0,
+    ]);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    const tex = gl.createTexture();
+    const quad = { vao, buf, tex, canvas: canvasEl, count: 6 };
+    this.updateTexture(quad);
+    return quad;
+  };
+  Renderer.prototype.updateTexture = function (quad) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, quad.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+      gl.UNSIGNED_BYTE, quad.canvas);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  };
+  Renderer.prototype.drawTextured = function (quad, vp) {
+    const gl = this.gl;
+    gl.useProgram(this.tprog);
+    gl.uniformMatrix4fv(this.tu.uMVP, false, vp);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, quad.tex);
+    gl.uniform1i(this.tu.uTex, 0);
+    gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(quad.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, quad.count);
+    gl.bindVertexArray(null);
+    gl.enable(gl.CULL_FACE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.useProgram(this.prog);
   };
 
   root.NoctisGL = {
