@@ -14,12 +14,15 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -343,8 +346,39 @@ func main() {
 		log.Fatal(err)
 	}
 	mux.Handle("GET /", http.FileServer(http.FS(sub)))
-	addr := fmt.Sprintf("%s:%s", host, port)
-	log.Printf("noctis-remix listening on %s", addr)
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(srv.ListenAndServe())
+	// socket activation + idle exit: the box loads nothing it does not
+	// need. under systemd the listening socket arrives as fd 3 and the
+	// process exits after a quiet spell; presence is heartbeat-based
+	// and sub-etha delivery is computed from timestamps, so neither
+	// needs a resident clock.
+	var lastActivity atomic.Int64
+	lastActivity.Store(time.Now().Unix())
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lastActivity.Store(time.Now().Unix())
+		mux.ServeHTTP(w, r)
+	})
+	if idle := os.Getenv("NOCTIS_IDLE_EXIT_SECONDS"); idle != "" {
+		if secs, err := strconv.Atoi(idle); err == nil && secs > 0 {
+			go func() {
+				for range time.Tick(20 * time.Second) {
+					if time.Now().Unix()-lastActivity.Load() > int64(secs) {
+						log.Printf("idle %ds, exiting", secs)
+						os.Exit(0)
+					}
+				}
+			}()
+		}
+	}
+	var ln net.Listener
+	if os.Getenv("LISTEN_FDS") != "" {
+		ln, err = net.FileListener(os.NewFile(3, "systemd-socket"))
+	} else {
+		ln, err = net.Listen("tcp", fmt.Sprintf("%s:%s", host, port))
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("noctis-remix listening on %s", ln.Addr())
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	log.Fatal(srv.Serve(ln))
 }
