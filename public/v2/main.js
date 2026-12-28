@@ -521,7 +521,9 @@
       // pilot crosses, not a platform blocking the room's centre
       b.cylinder([0, 0, 0], 1.8, 1.8, 0.035, 36, P.wallDark, P.frame);
       b.cylinder([0, 0.035, 0], 1.55, 1.55, 0.015, 36, P.frame, P.wallDark);
-      e.cylinder([0, 0.05, 0], 1.82, 1.82, 0.012, 36, P.screenText);
+      // rim ring: kept as the bowl's edge marker, softened from
+      // full phosphor to a dim mint so it stops glowing (oz)
+      e.cylinder([0, 0.05, 0], 1.81, 1.81, 0.008, 36, [0.22, 0.42, 0.36]);
       // dome is a section on top of the ship: glass cap over the
       // ceiling skylight, faint subdivision only — no dark ribs
       // or bands slashing across the view (oz dec 28)
@@ -533,35 +535,41 @@
         if (ay < 3.38) continue; // cap above the ceiling plane only
         for (let j = 0; j < 27; j++) glass.data.push(dome.data[i + j]);
       }
+      // continuous ring band: quad strip between successive circle
+      // points. axis-aligned box segments don't meet at diagonals
+      // and read as scattered dashes (oz dec 28 floor lines)
+      const ringBand = (bd, r, y, halfH, col, segs) => {
+        const n = segs || 64;
+        for (let i = 0; i < n; i++) {
+          const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+          const p = (a, yy) => [Math.cos(a) * r, yy, Math.sin(a) * r];
+          bd.quad(p(a0, y - halfH), p(a1, y - halfH),
+            p(a1, y + halfH), p(a0, y + halfH), col);
+        }
+      };
       // skylight frame ring at the ceiling opening
-      for (let i = 0; i < 36; i++) {
-        const a = (i + 0.5) / 36 * Math.PI * 2;
-        const seg = 2 * Math.PI * 1.55 / 36;
-        const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
-        b.box([Math.cos(a) * 1.55, 3.4, Math.sin(a) * 1.55],
-          horiz ? [0.02, 0.03, seg / 2] : [seg / 2, 0.03, 0.02], P.wallDark);
-      }
+      ringBand(b, 1.55, 3.4, 0.03, P.wallDark);
       // capsule net: floor to ceiling around the bowl, the pilot
       // walks around it; the fuel orb hangs inside it (drawn live,
       // its size/flash is the lithium gauge)
       // fine net, not planks: 8 ribs, near-black, drawn at low
-      // alpha so sightlines to display/screens stay clear
+      // alpha so sightlines to display/screens stay clear.
+      // single-surface quad strips only: the old axis-aligned ring
+      // boxes didn't meet at diagonals (scattered dark dashes on
+      // the floor, oz dec 28) and their noCull box faces stacked
+      // alpha 3-4 deep, far darker than the 0.12 intended
       const netCol = [0.13, 0.15, 0.16];
       for (let i = 0; i < 8; i++) {
         const a = i / 8 * Math.PI * 2;
-        net.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
-          0.003, 0.003, 3.22, 5, netCol);
+        const cx = Math.cos(a) * 1.8, cz = Math.sin(a) * 1.8;
+        const tx = -Math.sin(a) * 0.004, tz = Math.cos(a) * 0.004;
+        net.quad([cx - tx, 0.18, cz - tz], [cx + tx, 0.18, cz + tz],
+          [cx + tx, 3.4, cz + tz], [cx - tx, 3.4, cz - tz], netCol);
       }
       // rings kept clear of the eye line: a ring at eye height
       // reads as a beam across the whole view
       for (const ry of [0.35, 1.05, 2.15, 3.3])
-        for (let i = 0; i < 36; i++) {
-          const a = (i + 0.5) / 36 * Math.PI * 2;
-          const seg = 2 * Math.PI * 1.8 / 36;
-          const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
-          net.box([Math.cos(a) * 1.8, ry, Math.sin(a) * 1.8],
-            horiz ? [0.003, 0.003, seg / 2] : [seg / 2, 0.003, 0.003], netCol);
-        }
+        ringBand(net, 1.8, ry, 0.003, netCol);
       // main display: front wall text plane (source screen()).
       // frame bezel only — the console quad at z=-3.02 is the one
       // display plane; the old emissive face/bars sat offset from
@@ -1723,8 +1731,10 @@
     else
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
+    // net is single-surface strips now (was stacked box faces), so
+    // alpha is what it says: faint structure, not dashes
     if (cabin.net) renderer.draw(cabin.net, { vp: vpCabin, camPos, lightDir,
-      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.12 });
+      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.22 });
     // dome glass: faint cap over the skylight, space through it
     // whether or not the hull is depolarized
     if (cabin.glass) renderer.draw(cabin.glass, { vp: vpCabin, camPos, lightDir,
