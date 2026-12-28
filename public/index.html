@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>noctis remix</title>
+<meta name="description" content="wander a procedural galaxy. name what you find. leave notes for whoever comes next.">
+<meta property="og:title" content="noctis remix">
+<meta property="og:description" content="wander a procedural galaxy. name what you find. leave notes for whoever comes next.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://noctis-remix.preview.casuconsulto.click/">
+<meta property="og:image" content="https://noctis-remix.preview.casuconsulto.click/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0f14'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%239fe870'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%239fe870' stroke-dasharray='3 4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>noctis remix</h1>
+  </div>
+  <div class="where" id="where">deep space</div>
+  <label class="broadcast">broadcasting as
+    <input id="self-name" maxlength="60" autocomplete="off" placeholder="choose a name">
+  </label>
+</header>
+
+<main>
+  <section class="stage-wrap">
+    <canvas id="stage" aria-label="the universe"></canvas>
+    <div class="stage-bar">
+      <button id="btn-galaxy" type="button">galaxy</button>
+      <button id="btn-system" type="button">system</button>
+      <span id="stage-hint"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="wander" aria-selected="true">wander</button>
+      <button role="tab" data-tab="notebook" aria-selected="false">notebook</button>
+      <button role="tab" data-tab="guide" aria-selected="false">guide</button>
+      <button role="tab" data-tab="subetha" aria-selected="false">sub-etha</button>
+    </nav>
+
+    <div class="pane" id="pane-wander">
+      <div id="context-list" class="context-list"></div>
+      <div id="entity-card" class="entity-card"></div>
+    </div>
+
+    <div class="pane" id="pane-notebook" hidden>
+      <h2>your taxonomy</h2>
+      <p class="quiet">classes you define, from what you have observed. nobody else's tree is imposed on you.</p>
+      <div id="class-list"></div>
+      <form id="class-form">
+        <input id="class-name" maxlength="80" placeholder="class name" required>
+        <textarea id="class-features" maxlength="600" rows="3" placeholder="defining observed features — what would a stranger look for?"></textarea>
+        <input id="class-tags" maxlength="200" placeholder="tags, comma separated">
+        <button type="submit">define class</button>
+      </form>
+      <h2>notebook entry</h2>
+      <form id="entry-form">
+        <input id="entry-title" maxlength="120" placeholder="title" required>
+        <textarea id="entry-body" maxlength="4000" rows="5" placeholder="field notes. freeform. no submission criteria." required></textarea>
+        <label class="check"><input type="checkbox" id="entry-link"> link to the entity selected in wander</label>
+        <button type="submit">publish to the guide</button>
+        <span class="quiet" id="entry-status"></span>
+      </form>
+      <h2>names you have assigned</h2>
+      <div id="name-list" class="quiet">nothing named yet. the universe is patient.</div>
+    </div>
+
+    <div class="pane" id="pane-guide" hidden>
+      <p class="quiet">entries other travelers chose to publish. a name here is a claim, not a label the universe agrees with — identify a critter yourself before you assign it.</p>
+      <div id="guide-list"></div>
+    </div>
+
+    <div class="pane" id="pane-subetha" hidden>
+      <h2>broadcast</h2>
+      <p class="quiet">sub-etha is slow. your transmission propagates; receipt is never guaranteed, and neither is a reply.</p>
+      <form id="trans-form">
+        <textarea id="trans-body" maxlength="500" rows="3" placeholder="say it to the void, slowly" required></textarea>
+        <button type="submit">transmit</button>
+        <span class="quiet" id="trans-status"></span>
+      </form>
+      <h2>received</h2>
+      <div id="trans-list" class="quiet">nothing yet. space is big and propagation is slow.</div>
+      <h2>travelers here</h2>
+      <div id="presence-list" class="quiet">no one else here. in theory, someone could be.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span id="clock"></span>
+  <span class="quiet">wandering is the game.</span>
+</footer>
+
+<script src="/gen.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

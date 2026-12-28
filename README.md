@@ -1,40 +1,59 @@
 # noctis remix (working title)
 
-a design for a remix of Noctis — Alessandro Ghignola's
-procedural-galaxy wandering game, where you drift through a vast
-generated universe, land on planets, and leave field notes for other
-explorers, with almost no objectives and no win state. this repo is
-the design capture for a version with more in it. oz, who originated
-the design: "no man's sky v0 is noctis."
+a remix of Noctis — Alessandro Ghignola's procedural-galaxy wandering
+game — with more features. oz: "no man's sky v0 is noctis."
 
-## the design, in one breath
+wander a deterministic procedural galaxy shared with other travelers.
+land on planets, walk among critters and growth generated from a soup
+of hidden traits, observe them, and name what you find — literally any
+entity, by your own act of identification. names never resolve
+automatically: a name in the guide is another traveler's claim, and
+assigning it to a wild critter is you agreeing with their taxonomy.
+define your own classes, keep a notebook, publish guide entries when
+you choose, build memorials for whoever comes next, and broadcast on
+the sub-etha (in-fiction faster-than-light messaging, borrowed from
+the hitchhiker's guide), slowly, with no guarantee anyone receives it.
 
-a shared procedural galaxy you wander in, where other travelers are
-people you might actually run into; primitive crafting aimed at food
-and flares; hunger gated behind a survival mode ("cosmonaut") while
-traditional mode explores freely, both in the same universe; no global
-chat except a slow sub-etha transmission (in-fiction faster-than-light
-messaging, borrowed from the hitchhiker's guide) over a graph where
-every ship is a node; a guide that works like a personal notebook —
-private first, published deliberately; no name registry at all, so
-naming and taxonomy are layers each player builds themself, and a name
-in someone else's guide never attaches to a creature automatically —
-identifying it is your act; and dead pilots whose guides stay with
-their bodies until someone builds a shrine and encodes them
-permanently, because remembering someone's existence is a moral duty.
+free pilots first: architects and scholars who forewent survival.
+cosmonaut mode — hunger, crafting, food, flares, death — is a later
+layer on the same universe. the full design, with oz's decisions,
+tacitus's (oz's ai collaborator) unratified proposals, and open
+questions kept separate, is in [SPEC.md](SPEC.md); slice 1 is
+defined in its section 6. if you read one section, read section 2
+(the decisions) and section 4 (what's still open).
 
-the governing test for every added feature: it must deepen the
-wandering instead of replacing it. free exploration gets built first;
-survival comes after.
+## run it
 
-## status
+one go standard-library service; no dependencies.
 
-design capture only. the whole design is [SPEC.md](SPEC.md) (spec
-v0); there is no code in this repo and no implementation has started.
-the final name is an open question; "noctis remix" is a working title.
+```sh
+go build -o noctis-remix .
+PORT=8152 ./noctis-remix
+# open http://127.0.0.1:8152/
+```
 
-attributions in the spec matter: oz's decisions, tacitus's proposals
-(tacitus is oz's ai collaborator), and open questions are kept
-separate, and proposals are not promoted to decisions. if you read
-one section, read section 2 (the decisions) and section 4 (what's
-still open).
+configuration by environment: `PORT` (8152), `HOST` (127.0.0.1),
+`NOCTIS_DATA_FILE` (guide/memorial/transmission store, json),
+`NOCTIS_TOKEN_FILE` (deploy proof token).
+
+the game also works with the api unreachable: your notebook, names,
+and taxonomy live in your browser, and entries you publish offline
+are kept locally. the shared traces — other travelers' guide entries,
+memorials, presence, sub-etha — need the service.
+
+## tests
+
+```sh
+go test ./...
+node tests/gen.test.js
+```
+
+## layout
+
+- `main.go` — service: static game + json api (guide, memorials,
+  presence, sub-etha transmissions with propagation delay)
+- `public/gen.js` — deterministic galaxy/system/planet/trait-soup
+  generation; same seed, same universe for every pilot
+- `public/app.js` — the game: galaxy, system, and surface wandering;
+  observation, naming, taxonomy, notebook, guide, sub-etha
+- `tools/make-og.py` — regenerates `public/og.png` (1200×630)
