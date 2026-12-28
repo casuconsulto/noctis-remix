@@ -1328,7 +1328,7 @@
   }
 
   function updateFlightLabels(vp) {
-    if (state.mode === "drive") { setLabels([]); return; }
+    if (state.mode !== "helm") { setLabels([]); return; } // labels are a helm overlay, not cabin graffiti
     const items = [];
     for (const p of state.system.planets) {
       const pos = G.planetPos(p, state.time);
