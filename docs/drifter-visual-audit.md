@@ -81,3 +81,22 @@ fuel orb, capsule net, star-tinted interior, subdivision mosaic,
 box-blur softness, frame-decay drive, visor rim, roof deck, goesnet
 screen content/lamp, walk velocity decay. each is a named gap, not
 a silent one; none blocks the console/scale fix.
+
+## scale deviation, oz-directed 2026-12-28
+
+source dimensions + source fov still felt tiny to oz: "the size it
+is right now feels like it's simply a small room in a house, not a
+whole spaceship" / "granted the drifter isn't massive. but like, if
+anything it would probably be closer to the size of a small house
+rather than just a single room."
+
+named deviation: drifter geometry scaled 2.25x, layout/proportions
+kept, eye height stays human 1.62 m so the ship grows around the
+pilot. hull ~15.9 x 13.8 m, ceiling 7.65 m, capsule bowl/dome
+r 4.05 m, main display 12.4 x 3.8 m, right screens 1.69 x 1.15 m.
+walk speed 2.4 m/s (shift 3.96) so crossing the ship (~13.8 m)
+takes ~6 s, ~3.5 s hurrying — traversing, not a slog. station
+interaction points stay at human height; console gaze reach
+extended so rows are usable from across the room. other interiors
+unchanged. oz eyeball is the gate on whether 2.25x lands at
+small-house; source math no longer is.

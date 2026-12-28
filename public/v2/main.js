@@ -488,15 +488,28 @@
       for (const z of [-1.17, -0.36, 0.46])
         screen(b, e, P, 3.5, 1.67, z, 0.75, 0.51, "x");
       e.box([3.46, 1.95, -0.36], [0.02, 0.03, 0.4], P.screenText);
-      return { b, hull, e, bounds: { x: 3.0, z0: -2.8, z1: 2.7 },
-        solids: [],
-        spawn: [0, 1.62, 2.55], helmEye: [0, 2.5, -2.55], // helm eye in window band above display
-        holo: [0, 0.55, 0],
-        console: { c: [0, 1.35, -3.02], w: 5.5, h: 1.7, n: [0, 0, 1] },
+      // named deviation, oz-directed 2026-12-28: source dimensions
+      // felt like "a small room in a house, not a whole spaceship",
+      // so the drifter scales up 2.25x (small house, not massive),
+      // layout/proportions kept.
+      // eye height stays human — the ship grows around the pilot.
+      const S = 2.25;
+      for (const bd of [b, hull, e])
+        for (let i = 0; i < bd.data.length; i += 9) {
+          bd.data[i] *= S; bd.data[i + 1] *= S; bd.data[i + 2] *= S;
+        }
+      const sc = (v) => v.map((x) => x * S);
+      return { b, hull, e, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
+        solids: [], walkSpeed: 2.4, holoScale: S * 0.8,
+        spawn: [0, 1.62, 2.55 * S], helmEye: sc([0, 2.5, -2.55]),
+        holo: sc([0, 0.55, 0]),
+        console: { c: sc([0, 1.35, -3.02]), w: 5.5 * S, h: 1.7 * S, n: [0, 0, 1] },
+        // station points at human height, xz scaled: the display
+        // centre is metres overhead now, interaction isn't
         stations: [
-          { id: "terminal", label: "main display", pos: [0, 1.42, -2.9], r: 2.2 },
-          { id: "chart", label: "chart screen", pos: [3.2, 1.67, -0.36], r: 1.6 },
-          { id: "helm", label: "take the helm", pos: [0, 1.5, -2.45], r: 1.4 },
+          { id: "terminal", label: "main display", pos: [0, 1.62, -2.9 * S], r: 2.2 * S },
+          { id: "chart", label: "chart screen", pos: [3.2 * S, 1.62, -0.36 * S], r: 1.6 * S },
+          { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
         ] };
     },
     // house room: domestic arrangement — rug zone, sofa, shelf wall,
@@ -736,7 +749,7 @@
     if (denom > -0.05) return -1; // facing away / edge-on
     const rel = spec.c.map((v, i) => v - eye[i]);
     const t = (rel[0]*n[0] + rel[1]*n[1] + rel[2]*n[2]) / denom;
-    if (t < 0 || t > 7) return -1;
+    if (t < 0 || t > 22) return -1;
     const hit = eye.map((v, i) => v + dir[i] * t);
     const right = [n[2], 0, -n[0]];
     const u = ((hit[0]-spec.c[0])*right[0] + (hit[2]-spec.c[2])*right[2]) / spec.w + 0.5;
@@ -786,6 +799,7 @@
       emissive: renderer.mesh(room.e), bounds: room.bounds,
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
       holo: room.holo, stations: room.stations,
+      walkSpeed: room.walkSpeed || 1.82, holoScale: room.holoScale || 1,
       console: room.console, consoleQuad: makeConsoleQuad(room.console) };
   }
 
@@ -1063,7 +1077,8 @@
   }
 
   function updateCabin(dt) {
-    const speed = (keys.ShiftLeft || keys.ShiftRight) ? 3.0 : 1.82; // source steady walk ~1818u/s at 1000u=1m
+    const base = cabin.walkSpeed; // source steady ~1818u/s; drifter scaled ship walks faster
+    const speed = (keys.ShiftLeft || keys.ShiftRight) ? base * 1.65 : base;
     let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1;
     if (keys.KeyS || keys.ArrowDown) mz += 1;
@@ -1382,9 +1397,10 @@
     const data = new Float32Array(stars.length * 9);
     const rot = state.time * 0.05;
     stars.forEach((s, i) => {
-      let rel = s.pos.map((v, j) => (v - state.star.pos[j]) * 0.008);
+      const hs = cabin.holoScale;
+      let rel = s.pos.map((v, j) => (v - state.star.pos[j]) * 0.008 * hs);
       const rl = Math.hypot(rel[0], rel[1], rel[2]);
-      if (rl > 0.42) rel = rel.map((v) => v * 0.42 / rl);
+      if (rl > 0.42 * hs) rel = rel.map((v) => v * 0.42 * hs / rl);
       const x = rel[0] * Math.cos(rot) - rel[2] * Math.sin(rot);
       const z = rel[0] * Math.sin(rot) + rel[2] * Math.cos(rot);
       const o = i * 9;
@@ -1500,7 +1516,7 @@
     const cabinPitch = mode === "helm" ? -0.02 : state.cabin.pitch;
     const vpCabin = vpMatrix(cabinEye, cabinYaw + shakeYaw * 0.4,
       cabinPitch + shakePitch * 0.4, mode === "helm" ? state.ship.roll * 0.55 : 0,
-      state.fov, 0.03, 30);
+      state.fov, 0.03, 60);
     drawCabin(vpCabin, cabinEye);
     updateFlightLabels(vp);
   }
