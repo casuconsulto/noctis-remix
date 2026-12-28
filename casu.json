@@ -1,0 +1,36 @@
+{
+  "name": "noctis-remix",
+  "type": "service",
+  "tier": "preview-only",
+  "canonical_host": "noctis-remix.casuconsulto.click",
+  "preview_host": "noctis-remix.preview.casuconsulto.click",
+  "discord_git_logging": "#git-misc via casu-gitlog misc-repos; webhook active",
+  "index": "index.md",
+  "plugin": "casu-plugin.js",
+  "interfaces": [{ "kind": "http-api" }],
+  "mcp": { "endpoint": null, "status": "none" },
+  "embed": {
+    "web": true,
+    "entry": "public/index.html",
+    "image_asset": "public/og.png",
+    "identity": {
+      "title": "noctis remix",
+      "description": "wander a procedural galaxy. name what you find. leave notes for whoever comes next.",
+      "canonical_url": "https://noctis-remix.preview.casuconsulto.click/",
+      "image": "https://noctis-remix.preview.casuconsulto.click/og.png",
+      "image_alt": "a spiral galaxy, one ringed traveler, and a striped critter on a ridge",
+      "theme_color": "#0a0f14",
+      "twitter_card": "summary_large_image"
+    }
+  },
+  "tests": "tests/ + main_test.go",
+  "proof": {
+    "deploy_envs": ["preview"],
+    "route": "driver preview deploy, token observed live at /.deploy-token, /healthz, og.png; oz eyeball owed"
+  },
+  "debt": [
+    "casu verb + infra viewer tenant + mcp module: build when an agent needs to query the guide",
+    "guide store backup route if entries accumulate",
+    "canonical flip is oz's call; no canonical dns or caddy snippet exists"
+  ]
+}
