@@ -85,7 +85,7 @@ button {
 button:active { background: var(--btn-active); }
 button[hidden] { display: none; }
 #readout {
-  position: fixed; left: 12px; bottom: calc(118px + env(safe-area-inset-bottom));
+  position: fixed; left: 12px; bottom: calc(168px + env(safe-area-inset-bottom));
   max-width: min(300px, 72vw); padding: 10px 12px;
   background: var(--panel); border: var(--border-w) solid var(--border-soft);
   border-radius: calc(var(--radius) + 2px); pointer-events: none;
@@ -157,3 +157,17 @@ body[data-style="clean"] #where, body[data-style="clean"] #prompt {
 body[data-style="arcade"] #where, body[data-style="arcade"] #prompt {
   text-shadow: 0 1px 4px #000, 0 0 10px #000;
 }
+
+/* one status word, lower-left, always (original ship readout) */
+#status {
+  position: fixed; left: 12px;
+  bottom: calc(128px + env(safe-area-inset-bottom));
+  font-size: 13px; letter-spacing: 0.14em; color: var(--label);
+  text-shadow: 0 1px 4px var(--shadow), 0 0 8px var(--shadow);
+  pointer-events: none; white-space: nowrap;
+}
+body[data-style="clean"] #status {
+  color: #1c2b38; text-shadow: 0 1px 4px rgba(255,255,255,.9);
+}
+#prompt { pointer-events: auto; cursor: pointer; padding: 10px 14px; min-height: 42px; }
+#settings input[type="checkbox"] { width: 26px; height: 26px; min-height: 42px; }

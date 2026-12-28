@@ -45,7 +45,7 @@
     },
   };
   const saved = Object.assign(
-    { starId: null, visited: [], res: "270", look: 100, sound: false, style: "drifter" },
+    { starId: null, visited: [], res: "270", look: 100, sound: false, style: "drifter", depolarize: false },
     store.load());
   if (!saved.starId || !G.starById(saved.starId))
     saved.starId = G.startStar().id;
@@ -322,191 +322,327 @@
     orbitLines = state.system.planets.map(orbitLineMesh);
   }
 
-  // ---------- the cabin ----------
-  // x: -2.3..2.3, y: 0..2.7, z: -3.3 window .. 2.7 back wall.
-  // one shell, one layout — window, helm, terminal, chart table
-  // never move; the style swaps palette and dressing. default
-  // drifter follows the original ship: spacious, pale grey-blue,
-  // warm trim, big window, green terminal, room to breathe.
-  function buildCabin() {
-    const P = theme().pal;
-    const b = new L.Builder();   // lit surfaces
-    const e = new L.Builder();   // emissive: screens, lights, hologram
-    const wall = P.wall, wallDark = P.wallDark, trim = P.trim;
-
+  // ---------- interiors ----------
+  // cabin styles are different interior types, not reskins: layout,
+  // stations and furniture placement differ per style. drifter is
+  // the baseline from the source study: a spacious station room,
+  // capsule dome in the middle, main display on the front wall,
+  // three screens on the right wall, gaze/proximity activation.
+  // hull panels live in their own mesh so depolarize can smoke
+  // them; frames/ribs stay solid, so the glass reads subdivided.
+  function shell(b, hull, e, P, o) {
+    const hw = o.hw, front = o.front, back = o.back, h = o.height;
+    const depth = back - front, midZ = (front + back) / 2;
     // floor plates, alternating so the deck reads by pattern
-    for (let i = 0; i < 8; i++)
-      b.box([-2.3 + 0.29 + i * 0.575, -0.03, -0.3], [0.28, 0.03, 3.0],
-        i % 2 ? P.floorA : P.floorB);
-    // ceiling + beams + light strip
-    b.box([0, 2.74, -0.3], [2.3, 0.06, 3.0], wallDark);
-    for (const z of [-2.4, -0.6, 1.2])
-      b.box([0, 2.62, z], [2.3, 0.07, 0.12], trim);
-    e.box([0, 2.66, -0.3], [0.14, 0.02, 2.2], P.light);
-    // side walls with panel seams
-    for (const side of [-1, 1]) {
-      b.box([side * 2.36, 1.35, -0.3], [0.06, 1.35, 3.0], wall);
-      for (const z of [-2.2, -0.9, 0.4, 1.7])
-        b.box([side * 2.29, 1.35, z], [0.015, 1.3, 0.03], wallDark);
-      b.box([side * 2.29, 0.5, -0.3], [0.015, 0.05, 3.0], trim);
+    const cols = Math.max(4, Math.round(hw * 2 / 0.575));
+    for (let i = 0; i < cols; i++)
+      b.box([-hw + (i + 0.5) * (hw * 2 / cols), -0.03, midZ],
+        [hw / cols - 0.012, 0.03, depth / 2], i % 2 ? P.floorA : P.floorB);
+    // ceiling: hull panels between solid beams
+    const rows = Math.max(3, Math.round(depth / 1.5));
+    for (let i = 0; i < rows; i++) {
+      const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
+      hull.box([0, h, (z0 + z1) / 2], [hw, 0.05, (z1 - z0) / 2 - 0.05], P.wallDark);
+      if (i > 0) b.box([0, h - 0.09, z0], [hw, 0.07, 0.07], P.trim);
     }
-    // back wall + door outline
-    b.box([0, 1.35, 2.76], [2.3, 1.35, 0.06], wall);
-    b.box([-1.2, 1.05, 2.68], [0.45, 1.05, 0.03], wallDark);
-    b.box([-1.2, 1.05, 2.66], [0.38, 0.98, 0.02], P.frame);
-    e.box([-0.86, 1.05, 2.64], [0.03, 0.03, 0.02], P.screenText);
-    // front wall around the window opening (x -1.55..1.55, y 0.85..2.35)
-    b.box([-1.93, 1.35, -3.3], [0.38, 1.35, 0.07], wall);
-    b.box([1.93, 1.35, -3.3], [0.38, 1.35, 0.07], wall);
-    b.box([0, 0.42, -3.3], [1.55, 0.43, 0.07], wall);
-    b.box([0, 2.53, -3.3], [1.55, 0.18, 0.07], wall);
-    // window frame + mullions, riveted corners
-    b.box([-1.57, 1.6, -3.28], [0.05, 0.78, 0.05], P.frame);
-    b.box([1.57, 1.6, -3.28], [0.05, 0.78, 0.05], P.frame);
-    b.box([0, 2.37, -3.28], [1.6, 0.05, 0.05], P.frame);
-    b.box([0, 0.83, -3.28], [1.6, 0.05, 0.05], P.frame);
-    b.box([-0.52, 1.6, -3.3], [0.025, 0.75, 0.03], P.frame);
-    b.box([0.52, 1.6, -3.3], [0.025, 0.75, 0.03], P.frame);
-    for (const x of [-1.5, 1.5]) for (const y of [0.9, 2.3])
-      e.box([x, y, -3.24], [0.03, 0.03, 0.02], P.light);
-    b.box([0, 0.8, -3.12], [1.6, 0.04, 0.16], trim); // sill
-    // helm seat under the window
-    b.box([0, 0.28, -2.35], [0.16, 0.28, 0.16], P.frame);
-    b.box([0, 0.62, -2.35], [0.34, 0.07, 0.32], P.seat);
-    b.box([0, 1.05, -2.02], [0.34, 0.45, 0.07], P.seat);
-    b.box([0, 1.42, -2.02], [0.2, 0.12, 0.07], P.seat);
-    // console arc in front of the seat, glowing keys
-    b.box([0, 0.78, -2.95], [0.95, 0.1, 0.24], wallDark);
-    for (let i = 0; i < 12; i++)
-      e.box([-0.8 + i * 0.145, 0.885, -2.95], [0.045, 0.012, 0.07],
-        P.keys[i % P.keys.length]);
-    // terminal, right wall: desk, screen with scanlines, keyboard
-    b.box([1.95, 0.45, -1.5], [0.35, 0.45, 0.75], wallDark);
-    b.box([1.95, 0.93, -1.5], [0.4, 0.04, 0.8], trim);
-    b.box([2.14, 1.42, -1.5], [0.05, 0.46, 0.62], P.frame);
-    e.box([2.1, 1.42, -1.5], [0.02, 0.4, 0.55], P.screen);
-    for (let i = 0; i < 6; i++)
-      e.box([2.08, 1.68 - i * 0.11, -1.62 + (i % 3) * 0.1],
-        [0.012, 0.025, 0.3 - (i % 3) * 0.07], P.screenText);
-    b.box([1.78, 0.98, -1.5], [0.16, 0.025, 0.5], P.frame);
-    // chart table, left wall: pedestal + glowing disc (hologram above)
-    b.cylinder([-1.55, 0, -0.7], 0.42, 0.3, 0.92, 12, wallDark, trim);
-    e.cylinder([-1.55, 0.92, -0.7], 0.52, 0.52, 0.03, 20,
-      P.holo.map((v) => v * 0.55), P.holo);
-    // pipes along the ceiling corners
+    e.box([0, h - 0.06, midZ], [0.14, 0.02, depth * 0.36], P.light);
+    // side walls: smoked-glass-capable panels, solid posts between
     for (const side of [-1, 1]) {
-      const pipe = new L.Builder();
-      pipe.cylinder([0, 0, 0], 0.05, 0.05, 5.6, 8, trim);
-      for (let i = 0; i < pipe.data.length; i += 9) {
-        const y = pipe.data[i + 1];
-        pipe.data[i + 1] = 2.5;
-        pipe.data[i + 2] = y - 3.2;
-        pipe.data[i] += side * 2.14;
+      for (let i = 0; i < rows; i++) {
+        const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
+        hull.box([side * (hw + 0.06), h / 2, (z0 + z1) / 2],
+          [0.06, h / 2, (z1 - z0) / 2 - 0.05], P.wall);
+        hull.box([side * (hw + 0.06), h * 0.72, (z0 + z1) / 2],
+          [0.065, 0.03, (z1 - z0) / 2 - 0.05], P.wallDark);
+        if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.05, h / 2, 0.05], P.frame);
       }
-      b.data.push.apply(b.data, pipe.data);
+      b.box([side * (hw - 0.02), 0.5, midZ], [0.04, 0.05, depth / 2], P.trim);
+      b.box([side * (hw - 0.02), h - 0.12, midZ], [0.04, 0.05, depth / 2], P.trim);
     }
-    // dressing: same anchor spots in every style — sill, floor,
-    // left-back shelf zone, right wall zone
-    FURNITURE[theme().furniture](b, e, P);
-    return { solid: renderer.mesh(b), emissive: renderer.mesh(e) };
+    // back wall panels + door outline
+    const bcols = Math.max(3, Math.round(hw * 2 / 1.4));
+    for (let i = 0; i < bcols; i++) {
+      const x0 = -hw + i * hw * 2 / bcols, x1 = -hw + (i + 1) * hw * 2 / bcols;
+      hull.box([(x0 + x1) / 2, h / 2, back + 0.06],
+        [(x1 - x0) / 2 - 0.05, h / 2, 0.06], P.wall);
+      if (i > 0) b.box([x0, h / 2, back - 0.02], [0.05, h / 2, 0.05], P.frame);
+    }
+    b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
+    b.box([o.doorX || -hw + 0.8, 1.05, back - 0.05], [0.38, 0.98, 0.02], P.frame);
+    e.box([(o.doorX || -hw + 0.8) + 0.34, 1.05, back - 0.07], [0.03, 0.03, 0.02], P.screenText);
+    // front wall around the window opening
+    const w = o.win;
+    hull.box([(-hw + w.x0) / 2, h / 2, front - 0.06],
+      [(w.x0 + hw) / 2, h / 2, 0.06], P.wall);
+    hull.box([(hw + w.x1) / 2, h / 2, front - 0.06],
+      [(hw - w.x1) / 2, h / 2, 0.06], P.wall);
+    hull.box([(w.x0 + w.x1) / 2, w.y0 / 2, front - 0.06],
+      [(w.x1 - w.x0) / 2, w.y0 / 2, 0.06], P.wall);
+    hull.box([(w.x0 + w.x1) / 2, (h + w.y1) / 2, front - 0.06],
+      [(w.x1 - w.x0) / 2, (h - w.y1) / 2, 0.06], P.wall);
+    // window frame + mullions
+    b.box([w.x0, (w.y0 + w.y1) / 2, front + 0.02], [0.05, (w.y1 - w.y0) / 2, 0.05], P.frame);
+    b.box([w.x1, (w.y0 + w.y1) / 2, front + 0.02], [0.05, (w.y1 - w.y0) / 2, 0.05], P.frame);
+    b.box([(w.x0 + w.x1) / 2, w.y1, front + 0.02], [(w.x1 - w.x0) / 2, 0.05, 0.05], P.frame);
+    b.box([(w.x0 + w.x1) / 2, w.y0, front + 0.02], [(w.x1 - w.x0) / 2, 0.05, 0.05], P.frame);
+    const mull = o.mullions == null ? 2 : o.mullions;
+    for (let i = 1; i <= mull; i++) {
+      const x = w.x0 + (w.x1 - w.x0) * i / (mull + 1);
+      b.box([x, (w.y0 + w.y1) / 2, front], [0.025, (w.y1 - w.y0) / 2, 0.03], P.frame);
+    }
+    b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
+      [(w.x1 - w.x0) / 2, 0.04, 0.16], P.trim); // sill
+  }
+  // a wall screen: frame, glowing face, glyph bars. face = +x/-x/+z
+  function screen(b, e, P, x, y, z, wdt, hgt, face) {
+    const t = 0.04;
+    if (face === "z") {
+      b.box([x, y, z], [wdt / 2 + 0.04, hgt / 2 + 0.04, t], P.frame);
+      e.box([x, y, z + t], [wdt / 2, hgt / 2, 0.015], P.screen);
+      for (let i = 0; i < 5; i++)
+        e.box([x - wdt * 0.18 + (i % 2) * wdt * 0.2, y + hgt * 0.3 - i * hgt * 0.15, z + t + 0.02],
+          [wdt * (0.28 - (i % 3) * 0.06), 0.025, 0.01], P.screenText);
+    } else {
+      const s = face === "x" ? 1 : -1;
+      b.box([x, y, z], [t, hgt / 2 + 0.04, wdt / 2 + 0.04], P.frame);
+      e.box([x - s * t, y, z], [0.015, hgt / 2, wdt / 2], P.screen);
+      for (let i = 0; i < 5; i++)
+        e.box([x - s * (t + 0.02), y + hgt * 0.3 - i * hgt * 0.15,
+          z - wdt * 0.18 + (i % 2) * wdt * 0.2],
+          [0.01, 0.025, wdt * (0.28 - (i % 3) * 0.06)], P.screenText);
+    }
+  }
+  function seat(b, P, x, z, big) {
+    const s = big ? 1.25 : 1;
+    b.box([x, 0.28, z], [0.16 * s, 0.28, 0.16 * s], P.frame);
+    b.box([x, 0.62, z], [0.34 * s, 0.07, 0.32 * s], P.seat);
+    b.box([x, 1.05, z + 0.33 * s], [0.34 * s, 0.45, 0.07], P.seat);
+    b.box([x, 1.42, z + 0.33 * s], [0.2 * s, 0.12, 0.07], P.seat);
+  }
+  function keysRow(e, P, x, y, z, n, alongZ) {
+    for (let i = 0; i < n; i++) {
+      const off = (i - (n - 1) / 2) * 0.145;
+      e.box(alongZ ? [x, y, z + off] : [x + off, y, z],
+        alongZ ? [0.07, 0.012, 0.045] : [0.045, 0.012, 0.07],
+        P.keys[i % P.keys.length]);
+    }
+  }
+  function plant(b, x, y, z, pot, leaf, n) {
+    b.cylinder([x, y, z], 0.09, 0.07, 0.14, 9, pot, [0.25, 0.18, 0.12]);
+    for (let i = 0; i < (n || 7); i++) {
+      const a = (i / (n || 7)) * Math.PI * 2;
+      b.cylinder([x + Math.cos(a) * 0.05, y + 0.14, z + Math.sin(a) * 0.05],
+        0.028, 0.004, 0.22 + (i % 3) * 0.05, 5, leaf);
+    }
   }
 
-  const FURNITURE = {
-    // the original drifter: equipment, but airy — a couple of
-    // canisters, one conduit run, nothing crowding the pilot
-    drifter(b, e, P) {
-      b.cylinder([-1.2, 0.84, -3.12], 0.07, 0.07, 0.22, 10,
-        [0.5, 0.52, 0.5], P.trim);
-      b.box([-1.2, 0.95, -3.12], [0.085, 0.02, 0.085], P.trim);
-      for (let i = 0; i < 3; i++)
-        b.cylinder([1.25, 0.84 + i * 0.035, -3.12], 0.11 - i * 0.015,
-          0.11 - i * 0.015, 0.03, 12, [0.2, 0.22, 0.24]);
-      b.box([-2.12, 1.5, 1.5], [0.16, 0.03, 0.85], P.trim);
-      for (let i = 0; i < 3; i++) {
-        b.box([-2.12, 1.72, 0.95 + i * 0.55], [0.14, 0.2, 0.24],
-          i % 2 ? [0.45, 0.48, 0.46] : [0.52, 0.5, 0.42]);
-        b.box([-2.04, 1.72, 0.95 + i * 0.55], [0.02, 0.2, 0.05], P.trim);
+  const INTERIORS = {
+    // the original drifter, from the study: spacious station room,
+    // capsule dome center, main display front, right-wall screens.
+    drifter(P) {
+      const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
+      shell(b, hull, e, P, { hw: 3.0, front: -3.8, back: 3.2, height: 3.1,
+        win: { x0: -1.7, x1: 1.7, y0: 1.55, y1: 2.75 }, mullions: 2, doorX: 2.1 });
+      // landing capsule in the middle of the room: base bowl + dome
+      b.cylinder([0, 0, 0.1], 1.18, 1.05, 0.5, 18, P.wallDark, P.trim);
+      b.cylinder([0, 0.5, 0.1], 1.05, 0.92, 0.35, 18, P.frame, P.trim);
+      e.cylinder([0, 0.85, 0.1], 0.94, 0.94, 0.05, 18, P.screenText);
+      const dome = new L.Builder();
+      dome.sphere([0, 0.82, 0.1], 0.92, 8, 18,
+        (lat) => lat > 0.5 ? [0.1, 0.16, 0.18] : [0.16, 0.24, 0.26]);
+      // keep only the upper dome by discarding below-equator faces
+      for (let i = 0; i < dome.data.length; i += 27) {
+        const ys = [dome.data[i+1], dome.data[i+10], dome.data[i+19]];
+        if (Math.min(...ys) < 0.8) continue;
+        for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
+      // main display: the whole front wall below the window
+      screen(b, e, P, -0.85, 0.95, -3.72, 2.6, 1.0, "z");
+      screen(b, e, P, 1.55, 0.95, -3.72, 1.7, 1.0, "z");
+      b.box([0, 0.32, -3.55], [2.2, 0.32, 0.25], P.wallDark);
+      keysRow(e, P, 0, 0.66, -3.5, 16, false);
+      // right wall: three screens in a row, front to rear
+      screen(b, e, P, 2.92, 1.7, -2.2, 1.15, 0.85, "x");
+      screen(b, e, P, 2.92, 1.7, -0.75, 1.15, 0.85, "x");
+      screen(b, e, P, 2.92, 1.7, 0.7, 1.15, 0.85, "x");
+      e.box([2.88, 2.18, -0.75], [0.02, 0.03, 0.6], P.screenText); // lit frame, active screen
+      // left wall: canisters, conduit, storage — airy, not crowded
       for (let i = 0; i < 3; i++)
-        b.cylinder([-2.12, 0, 1.05 + i * 0.45], 0.11, 0.11, 0.85, 10,
+        b.cylinder([-2.7, 0, 1.2 + i * 0.55], 0.13, 0.13, 0.95, 10,
           [0.48, 0.52, 0.5], P.trim);
-      b.box([2.27, 2.12, 0.9], [0.03, 0.045, 1.7], P.frame);
-      b.box([2.24, 1.7, 0.55], [0.07, 0.3, 0.24], P.wallDark);
-      e.box([2.19, 1.77, 0.55], [0.02, 0.04, 0.04], P.screenText);
-      e.box([2.19, 1.63, 0.55], [0.02, 0.04, 0.04], [0.85, 0.65, 0.35]);
+      b.box([-2.92, 2.3, -0.6], [0.05, 0.06, 2.4], P.frame);
+      b.box([-2.85, 1.7, -1.8], [0.12, 0.5, 0.8], P.wallDark);
+      e.box([-2.78, 1.85, -1.8], [0.02, 0.04, 0.04], P.screenText);
+      e.box([-2.78, 1.68, -1.8], [0.02, 0.04, 0.04], [0.85, 0.65, 0.35]);
+      b.cylinder([-1.45, 1.55, -3.62], 0.07, 0.07, 0.22, 10, [0.5, 0.52, 0.5], P.trim);
+      return { b, hull, e, bounds: { x: 2.65, z0: -3.35, z1: 2.85 },
+        solids: [[0, 0.1, 1.35], [0, -3.55, 0.9]],
+        spawn: [0, 1.62, 2.2], helmEye: [0, 1.78, -2.95],
+        holo: [0, 2.05, 0.1],
+        stations: [
+          { id: "terminal", label: "main display", pos: [0, 1.2, -3.4], r: 1.9 },
+          { id: "chart", label: "chart screen", pos: [2.6, 1.7, -0.75], r: 1.6 },
+          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.7], r: 1.25 },
+        ] };
     },
-    // the house room: rug, books, poster, mug, plant
-    house(b, e, P) {
+    // house room: domestic arrangement — rug zone, sofa, shelf wall,
+    // desk terminal, chart table, seat at the window
+    house(P) {
+      const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
+      shell(b, hull, e, P, { hw: 2.3, front: -3.3, back: 2.7, height: 2.7,
+        win: { x0: -1.55, x1: 1.55, y0: 0.85, y1: 2.35 }, mullions: 2, doorX: -1.2 });
       for (let i = 0; i < 7; i++)
-        b.box([0, 0.012, -1.7 + i * 0.34], [1.05, 0.012, 0.16],
+        b.box([-0.5, 0.012, -0.2 + i * 0.34], [1.05, 0.012, 0.16],
           i % 2 ? [0.45, 0.22, 0.2] : [0.62, 0.44, 0.3]);
+      seat(b, P, 0, -2.35);
+      b.box([0, 0.78, -2.95], [0.95, 0.1, 0.24], P.wallDark);
+      keysRow(e, P, 0, 0.885, -2.95, 12, false);
       b.cylinder([-1.15, 0.84, -3.12], 0.055, 0.05, 0.11, 9,
         [0.75, 0.4, 0.3], [0.35, 0.2, 0.14]);
-      b.cylinder([1.2, 0.84, -3.12], 0.09, 0.07, 0.14, 9,
-        [0.5, 0.32, 0.22], [0.25, 0.18, 0.12]);
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        b.cylinder([1.2 + Math.cos(a) * 0.05, 0.98, -3.12 + Math.sin(a) * 0.05],
-          0.028, 0.004, 0.22 + (i % 3) * 0.05, 5, [0.3, 0.55, 0.32]);
-      }
-      b.box([-2.12, 1.5, 1.5], [0.16, 0.03, 0.85], P.trim);
+      plant(b, 1.2, 0.84, -3.12, [0.5, 0.32, 0.22], [0.3, 0.55, 0.32]);
+      // desk terminal, right wall
+      b.box([1.95, 0.45, -1.5], [0.35, 0.45, 0.75], P.wallDark);
+      b.box([1.95, 0.93, -1.5], [0.4, 0.04, 0.8], P.trim);
+      screen(b, e, P, 2.14, 1.42, -1.5, 1.1, 0.85, "x");
+      b.box([1.78, 0.98, -1.5], [0.16, 0.025, 0.5], P.frame);
+      seat(b, P, 1.45, -1.5);
+      // chart table, left wall
+      b.cylinder([-1.55, 0, -0.7], 0.42, 0.3, 0.92, 12, P.wallDark, P.trim);
+      e.cylinder([-1.55, 0.92, -0.7], 0.52, 0.52, 0.03, 20,
+        P.holo.map((v) => v * 0.55), P.holo);
+      // sofa + bookshelf along the back, poster right
+      b.box([0.7, 0.35, 2.25], [1.1, 0.35, 0.4], [0.5, 0.34, 0.26]);
+      b.box([0.7, 0.85, 2.55], [1.1, 0.4, 0.14], [0.45, 0.3, 0.23]);
+      b.box([-0.45, 0.55, 2.25], [0.12, 0.55, 0.4], [0.45, 0.3, 0.23]);
+      b.box([1.85, 0.55, 2.25], [0.12, 0.55, 0.4], [0.45, 0.3, 0.23]);
+      b.box([-1.9, 1.1, 1.2], [0.18, 1.1, 0.9], P.trim);
       const bookCols = [[0.6,0.3,0.28],[0.3,0.45,0.6],[0.65,0.55,0.3],
         [0.35,0.55,0.4],[0.55,0.4,0.6]];
-      for (let i = 0; i < 9; i++)
-        b.box([-2.12, 1.68, 0.85 + i * 0.15], [0.11, 0.16, 0.055],
-          bookCols[i % bookCols.length]);
+      for (let shelf = 0; shelf < 3; shelf++) {
+        b.box([-1.78, 0.55 + shelf * 0.62, 1.2], [0.06, 0.03, 0.85], P.wallDark);
+        for (let i = 0; i < 6; i++)
+          b.box([-1.78, 0.72 + shelf * 0.62, 0.85 + i * 0.14], [0.11, 0.15, 0.05],
+            bookCols[(i + shelf) % bookCols.length]);
+      }
       b.box([2.28, 1.75, 0.9], [0.02, 0.5, 0.38], [0.12, 0.16, 0.26]);
       for (let i = 0; i < 4; i++)
         b.box([2.26, 1.95 - i * 0.11, 0.9], [0.012, 0.04, 0.24 - i * 0.035],
           [[0.85,0.6,0.4],[0.75,0.5,0.42],[0.6,0.42,0.5],[0.45,0.4,0.6]][i]);
       b.box([2.26, 1.38, 0.9], [0.012, 0.05, 0.34], [0.3, 0.45, 0.4]);
+      plant(b, -1.8, 0, 2.3, [0.5, 0.32, 0.22], [0.3, 0.55, 0.32], 9);
+      return { b, hull, e, bounds: { x: 1.95, z0: -2.75, z1: 2.35 },
+        solids: [[0, -2.35, 0.55], [-1.55, -0.7, 0.72], [1.95, -1.5, 0.72],
+          [0.7, 2.3, 0.85], [-1.9, 1.2, 0.6]],
+        spawn: [0, 1.62, 1.4], helmEye: [0, 1.62, -2.3],
+        holo: [-1.55, 1.32, -0.7],
+        stations: [
+          { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5 },
+          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
+          { id: "terminal", label: "terminal", pos: [1.8, 1.4, -1.5], r: 1.5 },
+        ] };
     },
-    // clean: pale, minimal, one plant, abstract panel
-    clean(b, e, P) {
-      b.box([0, 0.012, -0.6], [1.1, 0.012, 1.9], [0.88, 0.9, 0.92]);
-      b.cylinder([1.2, 0.84, -3.12], 0.08, 0.06, 0.13, 12,
-        [0.9, 0.91, 0.93], P.trim);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        b.cylinder([1.2 + Math.cos(a) * 0.04, 0.97, -3.12 + Math.sin(a) * 0.04],
-          0.02, 0.003, 0.2, 5, [0.45, 0.7, 0.5]);
+    // clean: minimal lab — chart wall-screen left, terminal pillar
+    // right-rear, standing helm pedestal, bench along the back
+    clean(P) {
+      const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
+      shell(b, hull, e, P, { hw: 2.8, front: -3.6, back: 3.0, height: 3.0,
+        win: { x0: -2.2, x1: 2.2, y0: 1.7, y1: 2.7 }, mullions: 3, doorX: 2.0 });
+      // helm pedestal, front center, standing
+      b.box([0, 0.55, -3.0], [0.55, 0.55, 0.3], P.wallDark);
+      b.box([0, 1.12, -3.05], [0.7, 0.05, 0.4], P.trim);
+      keysRow(e, P, 0, 1.16, -3.05, 9, false);
+      screen(b, e, P, 0, 1.45, -3.5, 1.5, 0.45, "z");
+      // chart: one big wall screen, left
+      screen(b, e, P, -2.72, 1.75, -0.6, 2.4, 1.3, "x");
+      b.box([-2.5, 0.45, -0.6], [0.25, 0.45, 1.1], P.wallDark);
+      // terminal pillar, right-rear
+      b.cylinder([2.25, 0, 1.6], 0.3, 0.24, 1.05, 14, P.wallDark, P.trim);
+      screen(b, e, P, 2.45, 1.65, 1.6, 0.95, 0.75, "x");
+      // bench + stools + storage cubes along the back
+      b.box([-0.6, 0.5, 2.55], [1.6, 0.06, 0.45], P.trim);
+      b.box([-2.05, 0.25, 2.55], [0.08, 0.25, 0.4], P.wallDark);
+      b.box([0.85, 0.25, 2.55], [0.08, 0.25, 0.4], P.wallDark);
+      for (const x of [-1.5, -0.4, 0.7]) {
+        b.cylinder([x, 0, 1.95], 0.26, 0.26, 0.08, 14, P.seat);
+        b.cylinder([x, 0.08, 1.95], 0.05, 0.05, 0.55, 8, P.frame);
       }
-      b.box([-2.12, 1.5, 1.5], [0.16, 0.03, 0.85], P.wallDark);
       for (let i = 0; i < 3; i++)
-        b.box([-2.12, 1.68, 0.95 + i * 0.55], [0.13, 0.15, 0.3],
+        b.box([2.35, 0.3 + i * 0.62, -1.8], [0.32, 0.3, 0.32],
           i % 2 ? [0.85, 0.88, 0.9] : P.trim);
-      b.box([2.28, 1.75, 0.9], [0.02, 0.5, 0.38], [0.9, 0.92, 0.94]);
-      for (let i = 0; i < 3; i++)
-        b.box([2.26, 1.9 - i * 0.16, 0.9], [0.012, 0.05, 0.26 - i * 0.05],
-          P.trim);
-      e.box([0, 2.6, -0.3], [0.5, 0.015, 2.2], P.light);
+      plant(b, -2.3, 0, 2.4, [0.9, 0.91, 0.93], [0.45, 0.7, 0.5], 5);
+      b.box([0, 0.012, -0.4], [1.4, 0.012, 2.2], [0.88, 0.9, 0.92]);
+      e.box([-2.6, 0.06, -0.4], [0.03, 0.02, 2.4], P.light);
+      e.box([2.6, 0.06, -0.4], [0.03, 0.02, 2.4], P.light);
+      return { b, hull, e, bounds: { x: 2.45, z0: -3.1, z1: 2.65 },
+        solids: [[0, -3.0, 0.75], [-2.5, -0.6, 0.7], [2.25, 1.6, 0.6],
+          [-0.6, 2.55, 0.8]],
+        spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
+        holo: [-2.15, 1.75, -0.6],
+        stations: [
+          { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7 },
+          { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
+          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.7], r: 1.3 },
+        ] };
     },
-    // arcade: neon strips, checker deck, glowing shelf
-    arcade(b, e, P) {
-      for (let ix = 0; ix < 6; ix++) for (let iz = 0; iz < 8; iz++)
+    // arcade: cockpit — wraparound console, side pods, checker deck,
+    // rear cabinet screen, neon everything
+    arcade(P) {
+      const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
+      shell(b, hull, e, P, { hw: 1.9, front: -3.0, back: 2.4, height: 2.5,
+        win: { x0: -1.45, x1: 1.45, y0: 1.0, y1: 2.25 }, mullions: 1, doorX: -1.1 });
+      for (let ix = 0; ix < 5; ix++) for (let iz = 0; iz < 7; iz++)
         if ((ix + iz) % 2)
-          b.box([-1.9 + ix * 0.76, 0.012, -2.9 + iz * 0.72],
+          b.box([-1.52 + ix * 0.76, 0.012, -2.6 + iz * 0.72],
             [0.37, 0.012, 0.35], [0.42, 0.16, 0.62]);
-      for (const side of [-1, 1]) {
-        e.box([side * 2.27, 2.3, -0.3], [0.02, 0.04, 2.9], P.trim);
-        e.box([side * 2.27, 0.25, -0.3], [0.02, 0.04, 2.9], P.light);
+      // wraparound console: stepped arc of blocks with key rows
+      for (let i = -2; i <= 2; i++) {
+        const x = i * 0.72, z = -2.55 + Math.abs(i) * 0.28;
+        b.box([x, 0.42, z], [0.36, 0.42, 0.3], P.wallDark);
+        b.box([x, 0.88, z], [0.38, 0.05, 0.34], P.frame);
+        keysRow(e, P, x, 0.92, z, 4, false);
+        e.box([x, 0.7, z + 0.31], [0.3, 0.03, 0.01], P.trim);
       }
-      e.box([0, 2.42, -3.26], [1.62, 0.035, 0.02], P.trim);
-      b.cylinder([-1.2, 0.84, -3.12], 0.07, 0.07, 0.24, 8,
-        [0.2, 0.9, 0.85], P.trim);
-      b.cylinder([1.25, 0.84, -3.12], 0.09, 0.06, 0.18, 8,
-        [1, 0.35, 0.9], P.light);
-      b.box([-2.12, 1.5, 1.5], [0.16, 0.03, 0.85], P.trim);
+      seat(b, P, 0, -1.75, true);
+      // side pods: chart left, terminal right, angled screens
+      b.box([-1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
+      screen(b, e, P, -1.82, 1.55, -0.9, 1.25, 0.9, "-x");
+      b.box([1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
+      screen(b, e, P, 1.82, 1.55, -0.9, 1.25, 0.9, "x");
+      keysRow(e, P, -1.5, 1.02, -0.9, 5, true);
+      keysRow(e, P, 1.5, 1.02, -0.9, 5, true);
+      // rear cabinet: big screen + neon shelf
+      b.box([0.6, 0.9, 2.15], [0.75, 0.9, 0.25], P.wallDark);
+      screen(b, e, P, 0.6, 1.55, 1.88, 1.3, 0.85, "z");
       const neon = [[1,0.3,0.9],[0.2,1,0.9],[1,0.9,0.2],[0.5,0.4,1]];
       for (let i = 0; i < 6; i++)
-        e.box([-2.12, 1.66, 0.85 + i * 0.26], [0.11, 0.14, 0.1],
-          neon[i % neon.length]);
-      b.box([2.28, 1.75, 0.9], [0.02, 0.55, 0.42], [0.05, 0.03, 0.14]);
-      for (let i = 0; i < 5; i++)
-        e.box([2.26, 1.98 - i * 0.12, 0.9], [0.012, 0.035, 0.3 - i * 0.04],
-          neon[i % neon.length]);
+        e.box([-1.55, 1.3, 0.6 + i * 0.26], [0.11, 0.14, 0.1], neon[i % 4]);
+      for (const side of [-1, 1]) {
+        e.box([side * 1.87, 2.3, -0.3], [0.02, 0.04, 2.6], P.trim);
+        e.box([side * 1.87, 0.25, -0.3], [0.02, 0.04, 2.6], P.light);
+      }
+      e.box([0, 2.32, -2.96], [1.5, 0.035, 0.02], P.trim);
+      b.cylinder([-1.15, 1.02, -3.0 + 0.55], 0.07, 0.07, 0.24, 8, [0.2, 0.9, 0.85], P.trim);
+      return { b, hull, e, bounds: { x: 1.55, z0: -2.35, z1: 2.05 },
+        solids: [[0, -1.75, 0.6], [-1.55, -0.9, 0.65], [1.55, -0.9, 0.65],
+          [0.6, 2.15, 0.8], [0, -2.55, 0.8]],
+        spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
+        holo: [-1.35, 1.55, -0.9],
+        stations: [
+          { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4 },
+          { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
+          { id: "helm", label: "take the helm", pos: [0, 1.4, -1.7], r: 1.25 },
+        ] };
     },
   };
+  function buildCabin() {
+    const P = theme().pal;
+    const room = INTERIORS[theme().furniture](P);
+    return { solid: renderer.mesh(room.b), hull: renderer.mesh(room.hull),
+      emissive: renderer.mesh(room.e), bounds: room.bounds,
+      solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
+      holo: room.holo, stations: room.stations };
+  }
+
   let cabin = buildCabin();
   const holoPoints = renderer.dynamicMesh(400);
   const lineMesh = renderer.dynamicMesh(4096);
@@ -664,21 +800,30 @@
     if (state.mode === "cabin") setMode("helm");
     else if (state.mode === "helm") setMode("cabin");
   }
-  function interact() {
-    if (state.mode !== "cabin") return;
+  // stations: proximity + gaze, as in the original — walk to a
+  // station and face it; the nearest faced station is the verb.
+  function stationNear() {
+    if (state.mode !== "cabin") return null;
     const p = state.cabin.pos;
-    if (dist3(p, [-1.55, 1.6, -0.7]) < 1.5) { toggleChart(); return; }
-    if (dist3(p, [0, 1.6, -2.2]) < 1.3) { toggleHelm(); return; }
-    if (dist3(p, [1.8, 1.6, -1.5]) < 1.5) { showTerminal(); return; }
+    const fwd = L.forward(state.cabin.yaw, state.cabin.pitch);
+    let best = null, bestScore = -1;
+    for (const st of cabin.stations) {
+      const d = dist3(p, st.pos);
+      if (d > st.r) continue;
+      const to = st.pos.map((v, i) => v - p[i]);
+      const dot = (to[0]*fwd[0] + to[1]*fwd[1] + to[2]*fwd[2]) / (d || 1);
+      if (dot < 0.15 && d > 0.9) continue; // must roughly face it
+      const score = dot - d * 0.18;
+      if (score > bestScore) { bestScore = score; best = st; }
+    }
+    return best;
   }
-  function showTerminal() {
-    const s = state.star;
-    showReadout("terminal", [
-      "star " + s.code + " · " + CLASS_WORDS[s.cls],
-      state.system.planets.length + " planets charted",
-      saved.visited.length + " stars visited",
-      "drive ready — chart a star",
-    ]);
+  function interact() {
+    const st = stationNear();
+    if (!st) return;
+    if (st.id === "chart") toggleChart();
+    else if (st.id === "helm") toggleHelm();
+    else if (st.id === "terminal") openSettings(true);
   }
   function startDrive() {
     const target = state.chart.selected;
@@ -760,9 +905,9 @@
     state.cabin.pos[0] += (fx * -mz + rx * mx) * speed * dt;
     state.cabin.pos[2] += (fz * -mz + rz * mx) * speed * dt;
     // cabin bounds + furniture the pilot walks around, not through
-    state.cabin.pos[0] = clamp(state.cabin.pos[0], -1.95, 1.95);
-    state.cabin.pos[2] = clamp(state.cabin.pos[2], -2.75, 2.35);
-    const solids = [[0, -2.35, 0.55], [-1.55, -0.7, 0.72], [1.95, -1.5, 0.72]];
+    state.cabin.pos[0] = clamp(state.cabin.pos[0], -cabin.bounds.x, cabin.bounds.x);
+    state.cabin.pos[2] = clamp(state.cabin.pos[2], cabin.bounds.z0, cabin.bounds.z1);
+    const solids = cabin.solids;
     for (const [sx, sz, sr] of solids) {
       const dx = state.cabin.pos[0] - sx, dz = state.cabin.pos[2] - sz;
       const d = Math.hypot(dx, dz);
@@ -854,6 +999,7 @@
       enterSystem(target, true);
       setMode("helm");
       flashFade();
+      flashStatus("calibrated", 7);
       showReadout(target.code, [
         CLASS_WORDS[target.cls] + " · " + d.distance.toFixed(1) + " ly",
         "vimana flight complete · lithium " + Math.round(d.distance * 3) + " g",
@@ -1022,9 +1168,18 @@
   function drawCabin(vpCabin, camPos) {
     renderer.clearDepth();
     const lightDir = [0.25, 0.9, 0.35];
-    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, ambient: theme().cabinAmbient, noCull: true }); // walls solid from inside (oz dec 28)
+    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, ambient: theme().cabinAmbient, noCull: true });
     renderer.draw(cabin.emissive, { vp: vpCabin, camPos, lightDir,
       ambient: 1, emissive: 1, noCull: true });
+    // hull: solid by default; depolarized, the panels go smoked
+    // glass and space shows through the framed subdivisions
+    if (saved.depolarize)
+      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
+        ambient: theme().cabinAmbient, noCull: true,
+        blend: "alpha", alpha: 0.34 });
+    else
+      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
+        ambient: theme().cabinAmbient, noCull: true });
     // chart hologram: nearby stars turning slowly over the table
     const stars = state.chart.stars.slice(0, 90);
     const data = new Float32Array(stars.length * 9);
@@ -1034,7 +1189,7 @@
       const x = rel[0] * Math.cos(rot) - rel[2] * Math.sin(rot);
       const z = rel[0] * Math.sin(rot) + rel[2] * Math.cos(rot);
       const o = i * 9;
-      data[o] = -1.55 + x; data[o+1] = 1.32 + rel[1]; data[o+2] = -0.7 + z;
+      data[o] = cabin.holo[0] + x; data[o+1] = cabin.holo[1] + rel[1]; data[o+2] = cabin.holo[2] + z;
       const isHere = s.id === state.star.id;
       const c = isHere ? theme().ringSel : tint(s.color);
       data[o+3] = c[0]; data[o+4] = c[1]; data[o+5] = c[2];
@@ -1141,7 +1296,7 @@
       drawSystem(vp, camPos);
     }
     // cabin over the window view, own camera, depth cleared
-    const cabinEye = mode === "helm" ? [0, 1.62, -2.3] : state.cabin.pos;
+    const cabinEye = mode === "helm" ? cabin.helmEye : state.cabin.pos;
     const cabinYaw = mode === "helm" ? 0 : state.cabin.yaw;
     const cabinPitch = mode === "helm" ? -0.02 : state.cabin.pitch;
     const vpCabin = vpMatrix(cabinEye, cabinYaw + shakeYaw * 0.4,
@@ -1284,16 +1439,48 @@
     $("reticle").style.display = mode === "chart" ? "none" : "block";
     updatePrompt();
   }
+  // original drive phase vocabulary, by fraction of the crossing:
+  // charging → ignition → driving → linking → parking → calibrated
+  function drivePhase(t) {
+    if (t < 0.12) return "charging";
+    if (t < 0.22) return "ignition";
+    if (t < 0.7) return "driving";
+    if (t < 0.88) return "linking";
+    if (t < 0.97) return "parking";
+    return "calibrated";
+  }
+  // one status word, lower-left, always — as in the original.
+  // transient words (calibrated, depolarize acquired) hold briefly.
+  let statusOverride = null, statusOverrideUntil = 0;
+  function flashStatus(word, seconds) {
+    statusOverride = word;
+    statusOverrideUntil = state.time + (seconds || 5);
+  }
+  function statusWord() {
+    if (statusOverride && state.time < statusOverrideUntil)
+      return statusOverride;
+    if (state.mode === "drive") return drivePhase(clamp(state.drive.t, 0, 1));
+    if (state.orbit) return "orbiting";
+    const speed = Math.hypot(state.ship.vel[0], state.ship.vel[1], state.ship.vel[2]);
+    if (state.mode === "helm" && speed > 2.5) return "underway";
+    if (state.mode === "chart") return "charting";
+    return "drifting";
+  }
+  function updateStatus() {
+    const el = $("status");
+    const word = statusWord();
+    if (el.textContent !== word) el.textContent = word;
+  }
   function updatePrompt() {
     const el = $("prompt");
     let text = "";
     if (state.mode === "cabin") {
-      const p = state.cabin.pos;
-      if (dist3(p, [-1.55, 1.6, -0.7]) < 1.5) text = isTouch ? "tap — chart" : "e — chart";
-      else if (dist3(p, [0, 1.6, -2.2]) < 1.3) text = isTouch ? "tap — take the helm" : "e — take the helm";
-      else if (dist3(p, [1.8, 1.6, -1.5]) < 1.5) text = isTouch ? "tap — terminal" : "e — terminal";
-      else if (!isTouch && !pointerLocked) text = "click to look · m chart · f helm";
-      else if (!isTouch) text = "wasd walk · e use · m chart · f helm";
+      const st = stationNear();
+      if (st) text = (isTouch ? "tap — " : "e — ") + st.label +
+        (st.id === "terminal" ? " · preferences" : "");
+      else if (!isTouch && !pointerLocked) text = "click to look · wasd walk · m chart · f helm";
+      else if (!isTouch) text = "wasd walk · face a station, e to use · m chart · f helm";
+      else text = "stick to walk · face a station, tap to use";
     } else if (state.mode === "chart") {
       text = state.chart.selected
         ? state.chart.selected.code + " · " + CLASS_WORDS[state.chart.selected.cls] +
@@ -1301,11 +1488,14 @@
         : (isTouch ? "tap a star" : "click a star · m close");
     } else if (state.mode === "drive") {
       const d = state.drive, t = clamp(d.t, 0, 1);
-      if (t < 0.22) text = "aligning — vimana coefficient rising";
-      else if (t < 0.82) text = "vimana flight · " +
-        (d.distance * (1 - t)).toFixed(1) + " ly · lithium " +
-        Math.round(d.distance * 3 * t) + " g";
-      else text = "decelerating — " + d.target.code;
+      const phase = drivePhase(t);
+      if (phase === "charging") text = "charging — vimana coefficient rising";
+      else if (phase === "ignition") text = "ignition — " + d.target.code;
+      else if (phase === "driving" || phase === "linking") text =
+        phase + " · " + (d.distance * (1 - t)).toFixed(1) +
+        " ly · lithium " + Math.round(d.distance * 3 * t) + " g";
+      else if (phase === "parking") text = "parking — " + d.target.code;
+      else text = "calibrated — " + d.target.code;
     } else if (state.mode === "helm" && state.orbit) {
       text = "orbiting " + state.orbit.planet.code + (isTouch ? "" : " · o leave · f stand");
     } else if (state.mode === "helm" && !isTouch) {
@@ -1347,6 +1537,7 @@
       }
       return;
     }
+    if (state.mode === "cabin" && stationNear()) { interact(); return; }
     if (state.mode === "helm" || state.mode === "cabin") {
       // tap a planet through the window to read it
       const view = viewAngles();
@@ -1432,7 +1623,10 @@
     store.save();
     document.body.dataset.style = name;
     disposeMesh(cabin.solid); disposeMesh(cabin.emissive);
+    disposeMesh(cabin.hull);
     cabin = buildCabin();
+    state.cabin.pos = cabin.spawn.slice();
+    state.cabin.yaw = 0; state.cabin.pitch = -0.04;
     buildSky();
     planetMeshes.clear();
     orbitLinesFor = null;
@@ -1449,11 +1643,27 @@
     canvas.width = Math.max(120, Math.round(h * cssW / Math.max(cssH, 1)));
   }
   window.addEventListener("resize", applyResolution);
-  $("btn-settings").addEventListener("click", () => {
+  // settings live in the ship: the terminal/main display opens
+  // preferences in-world, as in the original. the hud button is
+  // the secondary path to the same panel.
+  function openSettings(diegetic) {
     $("settings").hidden = false;
+    $("settings-title").textContent = diegetic ? "preferences" : "settings";
     $("set-res").value = saved.res;
     $("set-look").value = saved.look;
     $("set-style").value = saved.style;
+    $("set-depolarize").checked = !!saved.depolarize;
+    $("set-sound").checked = !!saved.sound;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  $("btn-settings").addEventListener("click", () => openSettings(false));
+  $("set-depolarize").addEventListener("change", (ev) => {
+    saved.depolarize = ev.target.checked;
+    store.save();
+    flashStatus(saved.depolarize ? "depolarize acquired" : "depolarize disabled", 5);
+  });
+  $("set-sound").addEventListener("change", (ev) => {
+    if (ev.target.checked !== saved.sound) $("btn-sound").click();
   });
   $("btn-settings-close").addEventListener("click", () => {
     $("settings").hidden = true;
@@ -1481,11 +1691,13 @@
     if (hudClock > 0.25) {
       hudClock = 0;
       updatePrompt();
+      updateStatus();
       if (state.mode === "helm") syncHud();
     }
   }
 
   document.body.dataset.style = saved.style;
+  state.cabin.pos = cabin.spawn.slice();
   enterSystem(G.starById(saved.starId), false);
   applyResolution();
   syncSoundButton();
@@ -1493,7 +1705,7 @@
   showReadout(state.star.code, [
     CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length + " planets",
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
-    "chart when you are ready to leave",
+    "chart when you are ready to leave · preferences at the terminal",
   ]);
   requestAnimationFrame(frame);
 })();

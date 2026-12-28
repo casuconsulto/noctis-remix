@@ -29,6 +29,7 @@
   <div id="readout-lines"></div>
 </div>
 
+<div id="status" aria-label="ship status">drifting</div>
 <div id="prompt" hidden></div>
 
 <nav id="verbs" aria-label="ship controls">
@@ -46,7 +47,7 @@
 </div>
 
 <section id="settings" hidden aria-label="settings">
-  <h2>settings</h2>
+  <h2 id="settings-title">settings</h2>
   <label>cabin style
     <select id="set-style">
       <option value="drifter">drifter</option>
@@ -54,6 +55,12 @@
       <option value="clean">clean</option>
       <option value="arcade">arcade</option>
     </select>
+  </label>
+  <label>depolarize hull
+    <input id="set-depolarize" type="checkbox">
+  </label>
+  <label>sound
+    <input id="set-sound" type="checkbox">
   </label>
   <label>render height
     <select id="set-res">
