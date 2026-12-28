@@ -175,7 +175,7 @@
       float light = uAmbient + (1.0 - uAmbient) * diff;
       vec3 col = vColor * mix(light, 1.0, uEmissive);
       float d = distance(uCamPos, vWorld);
-      float fog = smoothstep(uFogNear, uFogFar, d);
+      float fog = uFogFar > uFogNear ? smoothstep(uFogNear, uFogFar, d) : 0.0;
       col = mix(col, uFogColor, fog);
       outColor = vec4(col, uAlpha);
     }`;
@@ -282,7 +282,7 @@
     const fc = opts.fogColor || [0.01, 0.012, 0.03];
     gl.uniform3f(u.uFogColor, fc[0], fc[1], fc[2]);
     gl.uniform1f(u.uFogNear, opts.fogNear != null ? opts.fogNear : 1e9);
-    gl.uniform1f(u.uFogFar, opts.fogFar != null ? opts.fogFar : 1e9 + 1);
+    gl.uniform1f(u.uFogFar, opts.fogFar != null ? opts.fogFar : 2e9);
     gl.uniform1f(u.uPointSize, opts.pointSize || 2);
     if (opts.blend) {
       gl.enable(gl.BLEND);

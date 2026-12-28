@@ -770,10 +770,10 @@
     const model = L.translate(camPos[0], camPos[1], camPos[2]);
     const base = { vp, model, camPos, emissive: 1, ambient: 1,
       mode: gl.POINTS, blend: "add", alpha: brightness };
-    renderer.draw(nebula, Object.assign({}, base, { pointSize: 3 }));
-    renderer.draw(starsBand, Object.assign({}, base, { pointSize: 1.6 }));
-    renderer.draw(starsFar, Object.assign({}, base, { pointSize: 1.5 }));
-    renderer.draw(starsBright, Object.assign({}, base, { pointSize: 2.6 }));
+    renderer.draw(nebula, Object.assign({}, base, { pointSize: 1.6 }));
+    renderer.draw(starsBand, Object.assign({}, base, { pointSize: 1.1 }));
+    renderer.draw(starsFar, Object.assign({}, base, { pointSize: 1.1 }));
+    renderer.draw(starsBright, Object.assign({}, base, { pointSize: 1.9 }));
   }
 
   function drawSystem(vp, camPos) {
