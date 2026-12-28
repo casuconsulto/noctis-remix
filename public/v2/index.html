@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>noctis remix</title>
+<meta name="description" content="wander a procedural galaxy. name what you find. leave notes for whoever comes next.">
+<meta name="theme-color" content="#0a0f14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0f14'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%239fe870'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%239fe870' stroke-dasharray='3 4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="labels" aria-hidden="true"></div>
+<div id="reticle" aria-hidden="true"></div>
+<div id="fade" aria-hidden="true"></div>
+
+<header id="hud-top">
+  <div id="where">deep space</div>
+  <div id="hud-top-right">
+    <button id="btn-sound" type="button" aria-label="sound on or off">sound off</button>
+    <button id="btn-settings" type="button" aria-label="settings">settings</button>
+  </div>
+</header>
+
+<div id="readout" hidden>
+  <div id="readout-title"></div>
+  <div id="readout-lines"></div>
+</div>
+
+<div id="prompt" hidden></div>
+
+<nav id="verbs" aria-label="ship controls">
+  <button id="btn-chart" type="button">chart</button>
+  <button id="btn-helm" type="button">helm</button>
+  <button id="btn-drive" type="button" hidden>drive</button>
+  <button id="btn-orbit" type="button" hidden>orbit</button>
+  <button id="btn-brake" type="button" hidden>brake</button>
+</nav>
+
+<div id="stick" hidden aria-hidden="true"><div id="stick-knob"></div></div>
+<div id="thrust" hidden>
+  <button id="btn-thrust-up" type="button" aria-label="thrust forward">▲</button>
+  <button id="btn-thrust-down" type="button" aria-label="thrust back">▼</button>
+</div>
+
+<section id="settings" hidden aria-label="settings">
+  <h2>settings</h2>
+  <label>render height
+    <select id="set-res">
+      <option value="180">180</option>
+      <option value="270">270</option>
+      <option value="360">360</option>
+      <option value="native">native</option>
+    </select>
+  </label>
+  <label>look sensitivity
+    <input id="set-look" type="range" min="40" max="220" step="5">
+  </label>
+  <button id="btn-settings-close" type="button">done</button>
+</section>
+
+<div id="fatal" hidden></div>
+
+<script src="gen2.js"></script>
+<script src="gl.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

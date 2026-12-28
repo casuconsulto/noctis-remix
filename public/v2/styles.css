@@ -1,0 +1,113 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%; overflow: hidden; background: #05070d;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #d8e6d0; -webkit-user-select: none; user-select: none;
+  touch-action: none; overscroll-behavior: none;
+}
+#view {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  display: block;
+}
+#labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.label {
+  position: absolute; transform: translate(-50%, -140%);
+  font-size: 11px; letter-spacing: 0.04em; color: #cfe3c0;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap;
+}
+.label.selected { color: #ffe9a8; }
+.label .shape { margin-right: 0.35em; }
+#reticle {
+  position: fixed; left: 50%; top: 50%; width: 6px; height: 6px;
+  transform: translate(-50%, -50%); border: 1px solid rgba(216,230,208,.75);
+  border-radius: 50%; pointer-events: none;
+}
+#fade {
+  position: fixed; inset: 0; background: #fff8e8; opacity: 0;
+  pointer-events: none;
+}
+#hud-top {
+  position: fixed; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+  pointer-events: none; gap: 8px;
+}
+#where {
+  font-size: 13px; letter-spacing: 0.05em; color: #e6f0da;
+  text-shadow: 0 1px 4px #000; max-width: 55vw;
+}
+#hud-top-right { display: flex; gap: 6px; pointer-events: auto; }
+button {
+  font: inherit; font-size: 13px; color: #d8e6d0;
+  background: rgba(10, 18, 14, 0.72); border: 1px solid rgba(159, 232, 112, 0.4);
+  border-radius: 6px; padding: 9px 13px; cursor: pointer;
+  min-height: 42px; touch-action: manipulation;
+}
+button:active { background: rgba(38, 66, 40, 0.85); }
+button[hidden] { display: none; }
+#readout {
+  position: fixed; left: 12px; bottom: calc(118px + env(safe-area-inset-bottom));
+  max-width: min(300px, 72vw); padding: 10px 12px;
+  background: rgba(6, 12, 10, 0.78); border: 1px solid rgba(159, 232, 112, 0.35);
+  border-radius: 8px; pointer-events: none;
+}
+#readout-title { font-size: 15px; color: #ffe9a8; letter-spacing: 0.04em; }
+#readout-lines { font-size: 12px; line-height: 1.55; color: #c4d6b8; margin-top: 3px; }
+#prompt {
+  position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); font-size: 13px; color: #e6f0da;
+  text-shadow: 0 1px 4px #000; white-space: nowrap; pointer-events: none;
+}
+#verbs {
+  position: fixed; right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+  max-width: 70vw;
+}
+#verbs button { min-width: 64px; }
+#btn-drive { border-color: #ffe9a8; color: #ffe9a8; }
+#stick {
+  position: fixed; left: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  width: 104px; height: 104px; border-radius: 50%;
+  border: 1px solid rgba(216, 230, 208, 0.35);
+  background: rgba(10, 18, 14, 0.35);
+}
+#stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 42px; height: 42px;
+  border-radius: 50%; transform: translate(-50%, -50%);
+  background: rgba(159, 232, 112, 0.35);
+  border: 1px solid rgba(159, 232, 112, 0.7);
+}
+#thrust {
+  position: fixed; right: 12px;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 6px;
+}
+#thrust button { width: 52px; height: 52px; font-size: 17px; padding: 0; }
+#settings {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(320px, calc(100vw - 32px)); padding: 18px;
+  background: rgba(8, 14, 12, 0.94); border: 1px solid rgba(159, 232, 112, 0.45);
+  border-radius: 10px; display: flex; flex-direction: column; gap: 14px;
+  z-index: 10;
+}
+#settings[hidden] { display: none; }
+#settings h2 { font-size: 15px; font-weight: normal; letter-spacing: 0.06em; }
+#settings label {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; font-size: 13px;
+}
+#settings select, #settings input { font: inherit; max-width: 55%; }
+#fatal {
+  position: fixed; inset: 0; display: flex; align-items: center;
+  justify-content: center; padding: 24px; text-align: center;
+  background: #05070d; font-size: 14px; line-height: 1.6;
+}
+#fatal[hidden] { display: none; }
+@media (max-width: 520px) {
+  #readout { bottom: calc(196px + env(safe-area-inset-bottom)); }
+  #prompt { bottom: calc(150px + env(safe-area-inset-bottom)); font-size: 12px; }
+  #thrust { bottom: calc(196px + env(safe-area-inset-bottom)); }
+}

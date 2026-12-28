@@ -1,0 +1,304 @@
+// thin hand-rolled webgl2 renderer: low-poly flat-shaded geometry,
+// vertex colour, one directional light, fog. no assets, no framework.
+(function (root) {
+  "use strict";
+
+  // ---------- mat4 (column-major) ----------
+  function ident() {
+    return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+  }
+  function mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++) {
+        let s = 0;
+        for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+        o[c * 4 + r] = s;
+      }
+    return o;
+  }
+  function perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), o = new Float32Array(16);
+    o[0] = f / aspect; o[5] = f;
+    o[10] = (far + near) / (near - far); o[11] = -1;
+    o[14] = (2 * far * near) / (near - far);
+    return o;
+  }
+  function translate(x, y, z) {
+    const o = ident(); o[12] = x; o[13] = y; o[14] = z; return o;
+  }
+  function scale(x, y, z) {
+    const o = ident(); o[0] = x; o[5] = y; o[10] = z; return o;
+  }
+  function rotX(a) {
+    const c = Math.cos(a), s = Math.sin(a), o = ident();
+    o[5] = c; o[6] = s; o[9] = -s; o[10] = c; return o;
+  }
+  function rotY(a) {
+    const c = Math.cos(a), s = Math.sin(a), o = ident();
+    o[0] = c; o[2] = -s; o[8] = s; o[10] = c; return o;
+  }
+  function rotZ(a) {
+    const c = Math.cos(a), s = Math.sin(a), o = ident();
+    o[0] = c; o[1] = s; o[4] = -s; o[5] = c; return o;
+  }
+  // view matrix from eye position + yaw/pitch/roll (radians).
+  // yaw 0 faces -z, positive yaw turns left, positive pitch looks up.
+  function viewFrom(eye, yaw, pitch, roll) {
+    let m = rotX(-pitch);
+    m = mul(m, rotY(-yaw));
+    if (roll) m = mul(rotZ(-roll), m);
+    return mul(m, translate(-eye[0], -eye[1], -eye[2]));
+  }
+  function forward(yaw, pitch) {
+    return [
+      -Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch),
+      -Math.cos(yaw) * Math.cos(pitch),
+    ];
+  }
+
+  // ---------- mesh builder ----------
+  // positions + colours + face normals, non-indexed triangles.
+  function Builder() { this.data = []; }
+  Builder.prototype.tri = function (a, b, c, color) {
+    const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+    const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+    let nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l; ny /= l; nz /= l;
+    for (const p of [a, b, c])
+      this.data.push(p[0], p[1], p[2], color[0], color[1], color[2], nx, ny, nz);
+  };
+  Builder.prototype.quad = function (a, b, c, d, color) {
+    this.tri(a, b, c, color); this.tri(a, c, d, color);
+  };
+  // axis-aligned box centred at c with half-extents h. optional
+  // per-face colours: [px, nx, py, ny, pz, nz] or single colour.
+  Builder.prototype.box = function (c, h, colors) {
+    const x0=c[0]-h[0], x1=c[0]+h[0], y0=c[1]-h[1], y1=c[1]+h[1],
+      z0=c[2]-h[2], z1=c[2]+h[2];
+    const col = Array.isArray(colors[0]) ? colors
+      : [colors, colors, colors, colors, colors, colors];
+    this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1], col[0]);
+    this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0], col[1]);
+    this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0], col[2]);
+    this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1], col[3]);
+    this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1], col[4]);
+    this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0], col[5]);
+  };
+  // low-poly sphere. colorFn(lat01, lon01, rand01) -> rgb, called per
+  // face so planets get bands/caps/patchwork. rand is deterministic
+  // per face from the supplied seed function.
+  Builder.prototype.sphere = function (centre, radius, latSegs, lonSegs, colorFn, randFn) {
+    const pt = (la, lo) => {
+      const phi = (la / latSegs) * Math.PI;
+      const th = (lo / lonSegs) * Math.PI * 2;
+      return [
+        centre[0] + radius * Math.sin(phi) * Math.cos(th),
+        centre[1] + radius * Math.cos(phi),
+        centre[2] + radius * Math.sin(phi) * Math.sin(th),
+      ];
+    };
+    for (let la = 0; la < latSegs; la++)
+      for (let lo = 0; lo < lonSegs; lo++) {
+        const a = pt(la, lo), b = pt(la, lo + 1),
+          c = pt(la + 1, lo + 1), d = pt(la + 1, lo);
+        const col = colorFn((la + 0.5) / latSegs, (lo + 0.5) / lonSegs,
+          randFn ? randFn(la, lo) : 0.5);
+        if (la === 0) this.tri(a, d, c, col);
+        else if (la === latSegs - 1) this.tri(a, d, b, col);
+        else this.quad(a, d, c, b, col);
+      }
+  };
+  // flat annulus in the xz-plane, tilted by the model matrix at draw.
+  Builder.prototype.ring = function (centre, inner, outer, segs, colorFn) {
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p = (r, a) => [centre[0] + Math.cos(a) * r, centre[1],
+        centre[2] + Math.sin(a) * r];
+      const col = colorFn(i / segs);
+      this.quad(p(inner, a0), p(outer, a0), p(outer, a1), p(inner, a1), col);
+      // underside, so the ring reads from below too
+      this.quad(p(inner, a1), p(outer, a1), p(outer, a0), p(inner, a0), col);
+    }
+  };
+  Builder.prototype.cylinder = function (c, r0, r1, h, segs, color, capColor) {
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p = (r, a, y) => [c[0] + Math.cos(a) * r, y, c[2] + Math.sin(a) * r];
+      this.quad(p(r0, a0, c[1]), p(r0, a1, c[1]),
+        p(r1, a1, c[1] + h), p(r1, a0, c[1] + h), color);
+      if (capColor) {
+        this.tri([c[0], c[1] + h, c[2]], p(r1, a0, c[1] + h),
+          p(r1, a1, c[1] + h), capColor);
+      }
+    }
+  };
+
+  // ---------- renderer ----------
+  const VERT = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aColor;
+    layout(location=2) in vec3 aNormal;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    uniform float uPointSize;
+    out vec3 vColor;
+    out vec3 vNormal;
+    out vec3 vWorld;
+    void main() {
+      vec4 world = uModel * vec4(aPos, 1.0);
+      vWorld = world.xyz;
+      vColor = aColor;
+      vNormal = normalize(mat3(uModel) * aNormal);
+      gl_Position = uMVP * vec4(aPos, 1.0);
+      gl_PointSize = uPointSize;
+    }`;
+  const FRAG = `#version 300 es
+    precision mediump float;
+    in vec3 vColor;
+    in vec3 vNormal;
+    in vec3 vWorld;
+    uniform vec3 uLightDir;
+    uniform vec3 uCamPos;
+    uniform float uAmbient;
+    uniform float uEmissive;
+    uniform float uAlpha;
+    uniform vec3 uFogColor;
+    uniform float uFogNear;
+    uniform float uFogFar;
+    out vec4 outColor;
+    void main() {
+      vec3 n = normalize(vNormal);
+      float diff = max(dot(n, normalize(uLightDir)), 0.0);
+      float light = uAmbient + (1.0 - uAmbient) * diff;
+      vec3 col = vColor * mix(light, 1.0, uEmissive);
+      float d = distance(uCamPos, vWorld);
+      float fog = smoothstep(uFogNear, uFogFar, d);
+      col = mix(col, uFogColor, fog);
+      outColor = vec4(col, uAlpha);
+    }`;
+
+  function Renderer(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+    if (!gl) throw new Error("webgl2 unavailable");
+    this.gl = gl;
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(sh));
+      return sh;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(prog));
+    this.prog = prog;
+    this.u = {};
+    for (const name of ["uMVP","uModel","uPointSize","uLightDir","uCamPos",
+      "uAmbient","uEmissive","uAlpha","uFogColor","uFogNear","uFogFar"])
+      this.u[name] = gl.getUniformLocation(prog, name);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+  }
+
+  // upload a Builder (or raw Float32Array in same layout) as a mesh.
+  Renderer.prototype.mesh = function (builderOrData) {
+    const gl = this.gl;
+    const data = builderOrData instanceof Builder
+      ? new Float32Array(builderOrData.data) : builderOrData;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 6 * 4);
+    gl.bindVertexArray(null);
+    return { vao: vao, buf: buf, count: data.length / 9 };
+  };
+
+  // dynamic buffer for lines/points rebuilt per frame.
+  Renderer.prototype.dynamicMesh = function (maxVerts) {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, maxVerts * 9 * 4, gl.DYNAMIC_DRAW);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 6 * 4);
+    gl.bindVertexArray(null);
+    return { vao: vao, buf: buf, count: 0, max: maxVerts };
+  };
+  Renderer.prototype.updateDynamic = function (mesh, data) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    mesh.count = data.length / 9;
+  };
+
+  Renderer.prototype.begin = function (clearColor) {
+    const gl = this.gl;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(clearColor[0], clearColor[1], clearColor[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.prog);
+  };
+  Renderer.prototype.clearDepth = function () {
+    this.gl.clear(this.gl.DEPTH_BUFFER_BIT);
+  };
+
+  // opts: {vp, model, lightDir, camPos, ambient, emissive, alpha,
+  //        fogColor, fogNear, fogFar, mode, pointSize, blend, noCull}
+  Renderer.prototype.draw = function (mesh, opts) {
+    const gl = this.gl, u = this.u;
+    const model = opts.model || ident();
+    gl.uniformMatrix4fv(u.uModel, false, model);
+    gl.uniformMatrix4fv(u.uMVP, false, mul(opts.vp, model));
+    const ld = opts.lightDir || [0.4, 0.8, 0.3];
+    gl.uniform3f(u.uLightDir, ld[0], ld[1], ld[2]);
+    const cp = opts.camPos || [0, 0, 0];
+    gl.uniform3f(u.uCamPos, cp[0], cp[1], cp[2]);
+    gl.uniform1f(u.uAmbient, opts.ambient != null ? opts.ambient : 0.32);
+    gl.uniform1f(u.uEmissive, opts.emissive || 0);
+    gl.uniform1f(u.uAlpha, opts.alpha != null ? opts.alpha : 1);
+    const fc = opts.fogColor || [0.01, 0.012, 0.03];
+    gl.uniform3f(u.uFogColor, fc[0], fc[1], fc[2]);
+    gl.uniform1f(u.uFogNear, opts.fogNear != null ? opts.fogNear : 1e9);
+    gl.uniform1f(u.uFogFar, opts.fogFar != null ? opts.fogFar : 1e9 + 1);
+    gl.uniform1f(u.uPointSize, opts.pointSize || 2);
+    if (opts.blend) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, opts.blend === "add" ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+    }
+    if (opts.noCull) gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawArrays(opts.mode || gl.TRIANGLES, 0, mesh.count);
+    gl.bindVertexArray(null);
+    if (opts.noCull) gl.enable(gl.CULL_FACE);
+    if (opts.blend) { gl.disable(gl.BLEND); gl.depthMask(true); }
+  };
+
+  root.NoctisGL = {
+    ident, mul, perspective, translate, scale, rotX, rotY, rotZ,
+    viewFrom, forward, Builder, Renderer,
+  };
+})(typeof self !== "undefined" ? self : this);
