@@ -166,6 +166,7 @@
     uniform float uAmbient;
     uniform float uEmissive;
     uniform float uAlpha;
+    uniform vec3 uTint;
     uniform vec3 uFogColor;
     uniform float uFogNear;
     uniform float uFogFar;
@@ -175,7 +176,7 @@
       float diff = max(dot(n, normalize(uLightDir)), 0.0);
       float light = uAmbient + (1.0 - uAmbient) * diff;
       vec3 lit = vColor * (uAmbient + (1.0 - uAmbient) * diff * uLightColor);
-      vec3 col = mix(lit, vColor, uEmissive);
+      vec3 col = mix(lit, vColor, uEmissive) * uTint;
       float d = distance(uCamPos, vWorld);
       float fog = uFogFar > uFogNear ? smoothstep(uFogNear, uFogFar, d) : 0.0;
       col = mix(col, uFogColor, fog);
@@ -203,7 +204,7 @@
     this.prog = prog;
     this.u = {};
     for (const name of ["uMVP","uModel","uPointSize","uLightDir","uLightColor","uCamPos",
-      "uAmbient","uEmissive","uAlpha","uFogColor","uFogNear","uFogFar"])
+      "uAmbient","uEmissive","uAlpha","uTint","uFogColor","uFogNear","uFogFar"])
       this.u[name] = gl.getUniformLocation(prog, name);
     // textured-quad program for in-world display planes (canvas
     // texture, readable text on the ship's own screens)
@@ -306,6 +307,8 @@
     gl.uniform1f(u.uAmbient, opts.ambient != null ? opts.ambient : 0.32);
     gl.uniform1f(u.uEmissive, opts.emissive || 0);
     gl.uniform1f(u.uAlpha, opts.alpha != null ? opts.alpha : 1);
+    const tn = opts.tint || [1, 1, 1];
+    gl.uniform3f(u.uTint, tn[0], tn[1], tn[2]);
     const fc = opts.fogColor || [0.01, 0.012, 0.03];
     gl.uniform3f(u.uFogColor, fc[0], fc[1], fc[2]);
     gl.uniform1f(u.uFogNear, opts.fogNear != null ? opts.fogNear : 1e9);

@@ -69,7 +69,7 @@
       fog: [0.01, 0.012, 0.03], tint: [1, 0.97, 0.9], tintAmt: 0.08,
       saturate: 1, orbit: [0.3, 0.42, 0.34], grid: [0.16, 0.24, 0.2],
       ringHere: [0.62, 0.93, 0.44], ringSel: [1, 0.91, 0.66],
-      cabinAmbient: 0.62, furniture: "drifter",
+      cabinAmbient: 0.74, furniture: "drifter",
       pal: { wall: [0.42, 0.46, 0.48], wallDark: [0.3, 0.34, 0.37],
         trim: [0.55, 0.45, 0.32], floorA: [0.34, 0.36, 0.37],
         floorB: [0.4, 0.42, 0.43], frame: [0.24, 0.27, 0.3],
@@ -491,48 +491,92 @@
       for (let i = 0; i < 24; i++) {
         const a = i / 24 * Math.PI * 2;
         b.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
-          0.016, 0.016, 3.22, 5, P.frame);
+          0.007, 0.007, 3.22, 5, P.frame);
       }
-      for (const ry of [0.7, 1.45, 2.2, 2.95, 3.38])
+      // rings kept clear of the eye line: a ring at eye height
+      // reads as a beam across the whole view
+      for (const ry of [0.35, 0.95, 1.5, 2.05, 2.6, 3.15, 3.38])
         for (let i = 0; i < 36; i++) {
           const a = (i + 0.5) / 36 * Math.PI * 2;
           const seg = 2 * Math.PI * 1.8 / 36;
           const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
           b.box([Math.cos(a) * 1.8, ry, Math.sin(a) * 1.8],
-            horiz ? [0.018, 0.018, seg / 2] : [seg / 2, 0.018, 0.018], P.trim);
+            horiz ? [0.007, 0.007, seg / 2] : [seg / 2, 0.007, 0.007], P.trim);
         }
       // main display: front wall text plane (source screen()).
       // frame bezel only — the console quad at z=-3.02 is the one
       // display plane; the old emissive face/bars sat offset from
       // it and in front of it, doubling the panel into green bars.
       b.box([0, 1.35, -3.06], [2.79, 0.89, 0.03], P.frame);
-      // right wall trio beside capsule, source size/positions
+      // right wall trio beside capsule, source size/positions.
+      // bare bezels: readable chart quads carry their content
       for (const z of [-1.17, -0.36, 0.46])
-        screen(b, e, P, 3.5, 1.67, z, 0.75, 0.51, "x");
-      e.box([3.46, 1.95, -0.36], [0.02, 0.03, 0.4], P.screenText);
+        screen(b, e, P, 3.5, 1.67, z, 0.75, 0.51, "x", true);
+      b.box([3.44, 2.02, -0.78], [0.05, 0.07, 0.09], P.frame); // lamp housing
+      // detail density so the big room reads as a lived-in ship,
+      // not a bare hangar: subdivision mosaic on the empty walls,
+      // ceiling beams, floor inlay, warm light strips
+      for (let i = 0; i < 6; i++) { // left wall panel seams
+        const z = -2.6 + i * 1.05;
+        b.box([-3.5, 1.7, z], [0.025, 1.7, 0.025], P.frame);
+        b.box([-3.5, 0.55 + (i % 3) * 0.85, z + 0.5], [0.02, 0.02, 0.5], P.trim);
+      }
+      for (let i = 0; i < 6; i++) { // back wall mosaic
+        const x = -2.9 + i * 1.16;
+        b.box([x, 1.7, 3.0], [0.025, 1.7, 0.025], P.frame);
+        if (i % 2) b.box([x + 0.55, 1.15, 3.0], [0.5, 0.55, 0.02], P.wallDark);
+      }
+      for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) // ceiling beams
+        b.box([0, 3.3, z], [3.54, 0.06, 0.06], P.frame);
+      for (const side of [-1, 1]) // warm strips, human height after y-scale
+        e.box([side * 3.48, 1.85, 0], [0.02, 0.025, 2.9], P.light);
+      e.box([0, 1.85, 3.0], [3.4, 0.025, 0.02], P.light);
+      for (let i = 0; i < 8; i++) { // floor inlay spokes around bowl
+        const a = i / 8 * Math.PI * 2;
+        b.box([Math.cos(a) * 2.45, 0.012, Math.sin(a) * 2.45],
+          [0.5, 0.012, 0.05], P.trim);
+      }
+      // storage niches + canisters along the left wall
+      for (const z of [-1.9, 0.4, 2.3]) {
+        b.box([-3.25, 0.45, z], [0.28, 0.45, 0.55], P.wallDark);
+        b.cylinder([-3.25, 0.9, z - 0.18], 0.09, 0.09, 0.34, 10, P.trim, P.frame);
+        b.cylinder([-3.25, 0.9, z + 0.16], 0.07, 0.07, 0.26, 10, P.frame, P.trim);
+      }
       // named deviation, oz-directed 2026-12-28: source dimensions
       // felt like "a small room in a house, not a whole spaceship",
       // so the drifter scales up 2.25x (small house, not massive),
       // layout/proportions kept.
       // eye height stays human — the ship grows around the pilot.
-      const S = 2.25;
+      // floor plan scales 2.25x, height only 1.35x: wide and
+      // low-ceilinged reads small-house; uniform scale read hangar
+      const S = 2.25, SY = 1.35;
       for (const bd of [b, hull, e])
         for (let i = 0; i < bd.data.length; i += 9) {
-          bd.data[i] *= S; bd.data[i + 1] *= S; bd.data[i + 2] *= S;
+          bd.data[i] *= S; bd.data[i + 1] *= SY; bd.data[i + 2] *= S;
         }
-      const sc = (v) => v.map((x) => x * S);
       return { b, hull, e, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
-        solids: [[0, 0, 1.92 * S]], walkSpeed: 2.4, holoScale: S * 0.8,
-        spawn: [0, 1.62, 2.55 * S], helmEye: sc([0, 2.5, -2.55]),
-        holo: sc([-2.1, 0.85, 0]),
-        orb: { pos: [0, 2.7, 0], maxR: 1.05 },
-        console: { c: sc([0, 1.35, -3.02]), w: 5.5 * S, h: 1.7 * S, n: [0, 0, 1] },
+        // capsule solid with half a metre of clearance: walking
+        // forward stops at the net, never clips into it
+        solids: [[0, 0, 1.8 * S + 0.5], [-3.25 * S, -1.9 * S, 0.95],
+          [-3.25 * S, 0.4 * S, 0.95], [-3.25 * S, 2.3 * S, 0.95]],
+        walkSpeed: 2.4, holoScale: S * 0.8,
+        // spawn back-left, as in the manual interior shot: looking
+        // across the room past the orb to display and screens
+        spawn: [-4.9, 1.62, 5.15], spawnYaw: -0.62,
+        helmEye: [0, 2.5 * SY, -2.55 * S],
+        holo: [-2.1 * S, 0.85 * SY, 0],
+        // orb hangs above the eye line, small and warm: a gauge
+        // you glance up at, not a sun in the sightline
+        orb: { pos: [0, 3.05, 0], maxR: 0.42 },
+        console: { c: [0, 1.35 * SY, -3.02 * S], w: 5.5 * S, h: 1.7 * SY, n: [0, 0, 1] },
+        quads: [-1.17, -0.36, 0.46].map((z) => ({
+          c: [3.46 * S, 1.67 * SY, z * S], w: 0.75 * S, h: 0.51 * SY, n: [-1, 0, 0] })),
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
           { id: "terminal", label: "main display", pos: [0, 1.62, -2.9 * S], r: 2.2 * S },
-          { id: "chart", label: "chart screen", pos: [3.2 * S, 1.62, -0.36 * S], r: 1.6 * S,
-            lamp: [3.42 * S, 1.98 * S, -0.78 * S] },
+          { id: "chart", label: "chart screen", pos: [6.85, 1.62, -0.36 * S], r: 2.3,
+            lamp: [3.4 * S, 2.02 * SY, -0.78 * S] },
           { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
         ] };
     },
@@ -605,7 +649,7 @@
       keysRow(e, P, 0, 1.16, -3.05, 9, false);
       screen(b, e, P, 0, 1.45, -3.5, 1.5, 0.45, "z");
       // chart: one big wall screen, left
-      screen(b, e, P, -2.72, 1.75, -0.6, 2.4, 1.3, "x");
+      screen(b, e, P, -2.72, 1.75, -0.6, 2.4, 1.3, "x", true);
       b.box([-2.5, 0.45, -0.6], [0.25, 0.45, 1.1], P.wallDark);
       // terminal pillar, right-rear
       b.cylinder([2.25, 0, 1.6], 0.3, 0.24, 1.05, 14, P.wallDark, P.trim);
@@ -631,6 +675,7 @@
         spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
         holo: [-2.15, 1.75, -0.6],
         console: { c: [2.405, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
+        quads: [{ c: [-2.66, 1.75, -0.6], w: 2.4, h: 1.3, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7, lamp: [-2.62, 2.48, -1.85] },
           { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
@@ -658,7 +703,7 @@
       seat(b, P, 0, -1.75, true);
       // side pods: chart left, terminal right, angled screens
       b.box([-1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
-      screen(b, e, P, -1.82, 1.55, -0.9, 1.25, 0.9, "-x");
+      screen(b, e, P, -1.82, 1.55, -0.9, 1.25, 0.9, "-x", true);
       b.box([1.55, 0.5, -0.9], [0.3, 0.5, 0.75], P.wallDark);
       screen(b, e, P, 1.82, 1.55, -0.9, 1.25, 0.9, "x", true);
       keysRow(e, P, -1.5, 1.02, -0.9, 5, true);
@@ -681,6 +726,7 @@
         spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
         holo: [-1.35, 1.55, -0.9],
         console: { c: [1.775, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
+        quads: [{ c: [-1.76, 1.55, -0.9], w: 1.25, h: 0.9, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4, lamp: [-1.72, 2.08, -1.58] },
           { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
@@ -716,6 +762,48 @@
       { label: "take the helm", value: "direct control", act: "helm" },
     ];
   }
+  // chart screens carry readable content, not glyph bars: nearby
+  // stars plotted with codes, here-star ringed, lithium under
+  const chartCanvas = document.createElement("canvas");
+  chartCanvas.width = 640; chartCanvas.height = 400;
+  function drawChartScreens() {
+    const ctx = chartCanvas.getContext("2d");
+    const P = theme().pal;
+    const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
+    ctx.fillStyle = "#04120a"; ctx.fillRect(0, 0, 640, 400);
+    ctx.strokeStyle = rgb(P.screenText, 0.18); ctx.lineWidth = 1;
+    for (let i = 1; i < 8; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 80, 0); ctx.lineTo(i * 80, 400); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * 50); ctx.lineTo(640, i * 50); ctx.stroke();
+    }
+    ctx.fillStyle = rgb(P.screenText);
+    ctx.font = "600 26px ui-monospace, monospace";
+    ctx.fillText("chart · " + (state.star ? state.star.code : "—"), 22, 38);
+    const stars = state.chart.stars.slice(0, 60);
+    let labelled = 0;
+    for (const st of stars) {
+      if (!state.star) break;
+      const dx = (st.pos[0] - state.star.pos[0]) / 62, dz = (st.pos[2] - state.star.pos[2]) / 62;
+      const x = 320 + dx * 290, y = 205 + dz * 165;
+      if (x < 8 || x > 632 || y < 48 || y > 360) continue;
+      const here = st.id === state.star.id;
+      ctx.fillStyle = here ? "#ffe9a8" : rgb(tint(st.color));
+      ctx.beginPath(); ctx.arc(x, y, here ? 6 : 3.5, 0, 7); ctx.fill();
+      if (here) { ctx.strokeStyle = "#ffe9a8"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke(); }
+      if ((here || labelled < 7) && Math.hypot(dx, dz) < 0.55) {
+        ctx.fillStyle = rgb(P.screenText, 0.9);
+        ctx.font = "19px ui-monospace, monospace";
+        ctx.fillText(st.code, x + 10, y + 6); labelled++;
+      }
+    }
+    ctx.fillStyle = rgb(P.screenText, 0.85);
+    ctx.font = "21px ui-monospace, monospace";
+    ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " + statusWord() +
+      " · stand here, e for chart", 22, 382);
+    if (cabin && cabin.quads)
+      for (const q of cabin.quads) renderer.updateTexture(q);
+  }
   function makeConsoleQuad(spec) {
     if (!spec) return null;
     const n = spec.n;
@@ -726,7 +814,7 @@
       spec.c[2] + right[2] * sx * spec.w / 2];
     return renderer.texturedQuad(
       [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
-      consoleCanvas);
+      spec.canvas || consoleCanvas);
   }
   function drawConsole() {
     // menu on glass: text floats on the front window with space
@@ -854,6 +942,9 @@
       holo: room.holo, stations: room.stations,
       walkSpeed: room.walkSpeed || 1.82, holoScale: room.holoScale || 1,
       console: room.console, consoleQuad: makeConsoleQuad(room.console),
+      quads: (room.quads || []).map((q) =>
+        makeConsoleQuad(Object.assign({ canvas: chartCanvas }, q))),
+      spawnYaw: room.spawnYaw || 0,
       orb: room.orb || null };
   }
 
@@ -1444,7 +1535,7 @@
     // interior tinted by the local star; internal light toggle
     // dims the room and kills the orb, as in the original
     const sc = state.star ? state.star.color : [1, 1, 1];
-    const lightColor = [0, 1, 2].map((i) => lerp(1, sc[i], 0.55));
+    const lightColor = [0, 1, 2].map((i) => lerp([1, 0.87, 0.7][i], sc[i], 0.35)); // warm room, star-tinted
     const amb = theme().cabinAmbient * (saved.internalLight ? 1 : 0.32);
     renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, lightColor, ambient: amb, noCull: true });
     renderer.draw(cabin.emissive, { vp: vpCabin, camPos, lightDir,
@@ -1460,22 +1551,26 @@
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
+    if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin);
     // fuel orb: size and flash are the lithium gauge. big and
     // flashing at 120 g, a dull ember near empty.
     if (cabin.orb) {
       const frac = clamp(saved.lithium / 120, 0, 1);
-      const flash = frac > 0.75 ? 0.75 + 0.25 * Math.sin(state.time * 6) : 1;
+      const flash = frac > 0.75 ? 0.86 + 0.14 * Math.sin(state.time * 6) : 1;
       const r = cabin.orb.maxR * (0.22 + 0.78 * Math.sqrt(frac)) *
         (1 + 0.03 * Math.sin(state.time * 6) * frac);
       const pos = cabin.orb.pos;
       const lit = saved.internalLight;
+      // warm ember, never white: tinted, modest alpha, small halo
       renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
-        blend: "add", alpha: lit ? 0.5 * flash : 0.03, noCull: true,
+        blend: "add", alpha: lit ? 0.62 * flash : 0.03, noCull: true,
+        tint: [1, 0.58, 0.24],
         model: L.mul(L.translate(pos[0], pos[1], pos[2]), L.scale(r, r, r)) });
       renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
-        blend: "add", alpha: lit ? 0.22 * flash : 0.015, noCull: true,
+        blend: "add", alpha: lit ? 0.13 * flash : 0.015, noCull: true,
+        tint: [1, 0.5, 0.2],
         model: L.mul(L.translate(pos[0], pos[1], pos[2]),
-          L.scale(r * 1.9, r * 1.9, r * 1.9)) });
+          L.scale(r * 1.65, r * 1.65, r * 1.65)) });
     }
     // proximity lamp: standing in front of a screen lights it —
     // presence is the switch, no use key needed to wake it
@@ -1483,9 +1578,10 @@
     for (const st of cabin.stations) {
       if (!st.lamp) continue;
       const awake = near && near.id === st.id;
-      const lr = awake ? 0.085 + 0.02 * Math.sin(state.time * 5) : 0.045;
+      const lr = awake ? 0.13 + 0.025 * Math.sin(state.time * 5) : 0.055;
       renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
-        blend: "add", alpha: awake ? 0.95 : 0.18, noCull: true,
+        blend: "add", alpha: awake ? 1 : 0.3, noCull: true,
+        tint: awake ? [1, 0.72, 0.3] : [0.7, 0.55, 0.35],
         model: L.mul(L.translate(st.lamp[0], st.lamp[1], st.lamp[2]),
           L.scale(lr, lr, lr)) });
     }
@@ -1975,7 +2071,7 @@
     disposeMesh(cabin.hull);
     cabin = buildCabin();
     state.cabin.pos = cabin.spawn.slice();
-    state.cabin.yaw = 0; state.cabin.pitch = -0.04;
+    state.cabin.yaw = cabin.spawnYaw; state.cabin.pitch = -0.02;
     buildSky();
     planetMeshes.clear();
     orbitLinesFor = null;
@@ -2047,7 +2143,7 @@
     }
     if (state.time < con.flashUntil) con.dirty = true;
     con.clock += dt;
-    if (con.clock > 0.5) { con.clock = 0; con.dirty = true; }
+    if (con.clock > 0.5) { con.clock = 0; con.dirty = true; drawChartScreens(); }
     if (con.dirty) drawConsole();
     render();
     audioTick(dt);
@@ -2062,8 +2158,9 @@
 
   document.body.dataset.style = saved.style;
   state.cabin.pos = cabin.spawn.slice();
+  state.cabin.yaw = cabin.spawnYaw; state.cabin.pitch = -0.02;
   enterSystem(G.starById(saved.starId), false);
-  drawConsole();
+  drawConsole(); drawChartScreens();
   applyResolution();
   syncSoundButton();
   syncHud();

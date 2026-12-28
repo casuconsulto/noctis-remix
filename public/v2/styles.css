@@ -68,7 +68,7 @@ html, body {
 #hud-top {
   position: fixed; top: 0; left: 0; right: 0;
   display: flex; justify-content: space-between; align-items: flex-start;
-  padding: calc(10px + env(safe-area-inset-top)) 12px 0;
+  padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left));
   pointer-events: none; gap: 8px;
 }
 #where {
@@ -85,7 +85,7 @@ button {
 button:active { background: var(--btn-active); }
 button[hidden] { display: none; }
 #readout {
-  position: fixed; left: 12px; bottom: calc(168px + env(safe-area-inset-bottom));
+  position: fixed; left: calc(20px + env(safe-area-inset-left)); bottom: calc(168px + env(safe-area-inset-bottom));
   max-width: min(300px, 72vw); padding: 10px 12px;
   background: var(--panel); border: var(--border-w) solid var(--border-soft);
   border-radius: calc(var(--radius) + 2px); pointer-events: none;
@@ -95,10 +95,11 @@ button[hidden] { display: none; }
 #prompt {
   position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom));
   transform: translateX(-50%); font-size: 13px; color: var(--label);
-  text-shadow: 0 1px 4px var(--shadow); white-space: nowrap; pointer-events: none;
+  text-shadow: 0 1px 4px var(--shadow); white-space: normal; text-align: center;
+  max-width: calc(100vw - 48px); pointer-events: none;
 }
 #verbs {
-  position: fixed; right: 12px;
+  position: fixed; right: calc(20px + env(safe-area-inset-right));
   bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
   max-width: 70vw;
@@ -160,7 +161,7 @@ body[data-style="arcade"] #where, body[data-style="arcade"] #prompt {
 
 /* one status word, lower-left, always (original ship readout) */
 #status {
-  position: fixed; left: 12px;
+  position: fixed; left: calc(20px + env(safe-area-inset-left));
   bottom: calc(128px + env(safe-area-inset-bottom));
   font-size: 13px; letter-spacing: 0.14em; color: var(--label);
   text-shadow: 0 1px 4px var(--shadow), 0 0 8px var(--shadow);
@@ -175,28 +176,28 @@ body[data-style="clean"] #status {
 /* visor: the suit is the second computer — rim lines, corner leds,
    hotkeys printed on the top rim, few large facts, mostly absence */
 #visor {
-  position: fixed; inset: 8px; pointer-events: none; z-index: 3;
-  border: 1px solid var(--border-soft); border-radius: 18px;
-  box-shadow: inset 0 0 42px rgba(0,0,0,0.45);
+  position: fixed; inset: 12px; pointer-events: none; z-index: 3;
+  border: 2px solid var(--border); border-radius: 22px;
+  box-shadow: inset 0 0 54px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.35);
 }
 #visor-keys {
-  position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 9px; left: 50%; transform: translateX(-50%);
   font-size: 11px; letter-spacing: 0.12em; color: var(--label);
   text-shadow: 0 1px 4px var(--shadow); white-space: nowrap;
-  max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  max-width: calc(100vw - 150px); overflow: hidden; text-overflow: ellipsis;
 }
 #visor-bottom {
-  position: absolute; bottom: 6px; left: 14px;
+  position: absolute; bottom: 9px; left: 18px; max-width: calc(100vw - 120px); overflow: hidden; text-overflow: ellipsis;
   font-size: 11px; letter-spacing: 0.12em; color: var(--label);
   text-shadow: 0 1px 4px var(--shadow); white-space: nowrap;
 }
 .visor-led {
-  position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  position: absolute; width: 8px; height: 8px; border-radius: 50%;
   background: var(--accent); opacity: 0.75;
   box-shadow: 0 0 7px var(--accent);
 }
-.led-tl { top: 9px; left: 11px; } .led-tr { top: 9px; right: 11px; }
-.led-bl { bottom: 9px; left: 11px; } .led-br { bottom: 9px; right: 11px; }
+.led-tl { top: 12px; left: 14px; } .led-tr { top: 12px; right: 14px; }
+.led-bl { bottom: 12px; left: 14px; } .led-br { bottom: 12px; right: 14px; }
 body[data-style="clean"] #visor-keys, body[data-style="clean"] #visor-bottom {
   color: #1c2b38; text-shadow: 0 1px 4px rgba(255,255,255,.9);
 }
