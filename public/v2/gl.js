@@ -291,7 +291,9 @@
     }
     if (opts.noCull) gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(mesh.vao);
-    gl.drawArrays(opts.mode || gl.TRIANGLES, 0, mesh.count);
+    // gl.POINTS is 0, so `opts.mode || gl.TRIANGLES` would silently
+    // render every point cloud as sky-spanning additive triangles.
+    gl.drawArrays(opts.mode != null ? opts.mode : gl.TRIANGLES, 0, mesh.count);
     gl.bindVertexArray(null);
     if (opts.noCull) gl.enable(gl.CULL_FACE);
     if (opts.blend) { gl.disable(gl.BLEND); gl.depthMask(true); }
