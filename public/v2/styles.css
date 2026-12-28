@@ -149,3 +149,11 @@ button[hidden] { display: none; }
   #prompt { bottom: calc(150px + env(safe-area-inset-bottom)); font-size: 12px; }
   #thrust { bottom: calc(196px + env(safe-area-inset-bottom)); }
 }
+
+/* clean/arcade hud text over bright floor: keep contrast (browser check dec 28) */
+body[data-style="clean"] #where, body[data-style="clean"] #prompt {
+  color: #1c2b38; text-shadow: 0 1px 4px rgba(255,255,255,.9), 0 0 8px rgba(255,255,255,.7);
+}
+body[data-style="arcade"] #where, body[data-style="arcade"] #prompt {
+  text-shadow: 0 1px 4px #000, 0 0 10px #000;
+}
