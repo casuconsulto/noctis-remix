@@ -161,6 +161,7 @@
     in vec3 vNormal;
     in vec3 vWorld;
     uniform vec3 uLightDir;
+    uniform vec3 uLightColor;
     uniform vec3 uCamPos;
     uniform float uAmbient;
     uniform float uEmissive;
@@ -173,7 +174,8 @@
       vec3 n = normalize(vNormal);
       float diff = max(dot(n, normalize(uLightDir)), 0.0);
       float light = uAmbient + (1.0 - uAmbient) * diff;
-      vec3 col = vColor * mix(light, 1.0, uEmissive);
+      vec3 lit = vColor * (uAmbient + (1.0 - uAmbient) * diff * uLightColor);
+      vec3 col = mix(lit, vColor, uEmissive);
       float d = distance(uCamPos, vWorld);
       float fog = uFogFar > uFogNear ? smoothstep(uFogNear, uFogFar, d) : 0.0;
       col = mix(col, uFogColor, fog);
@@ -200,7 +202,7 @@
       throw new Error(gl.getProgramInfoLog(prog));
     this.prog = prog;
     this.u = {};
-    for (const name of ["uMVP","uModel","uPointSize","uLightDir","uCamPos",
+    for (const name of ["uMVP","uModel","uPointSize","uLightDir","uLightColor","uCamPos",
       "uAmbient","uEmissive","uAlpha","uFogColor","uFogNear","uFogFar"])
       this.u[name] = gl.getUniformLocation(prog, name);
     // textured-quad program for in-world display planes (canvas
@@ -297,6 +299,8 @@
     gl.uniformMatrix4fv(u.uMVP, false, mul(opts.vp, model));
     const ld = opts.lightDir || [0.4, 0.8, 0.3];
     gl.uniform3f(u.uLightDir, ld[0], ld[1], ld[2]);
+    const lc = opts.lightColor || [1, 1, 1];
+    gl.uniform3f(u.uLightColor, lc[0], lc[1], lc[2]);
     const cp = opts.camPos || [0, 0, 0];
     gl.uniform3f(u.uCamPos, cp[0], cp[1], cp[2]);
     gl.uniform1f(u.uAmbient, opts.ambient != null ? opts.ambient : 0.32);
@@ -367,9 +371,14 @@
     gl.bindTexture(gl.TEXTURE_2D, quad.tex);
     gl.uniform1i(this.tu.uTex, 0);
     gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
     gl.bindVertexArray(quad.vao);
     gl.drawArrays(gl.TRIANGLES, 0, quad.count);
     gl.bindVertexArray(null);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.useProgram(this.prog);

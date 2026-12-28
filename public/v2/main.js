@@ -20,6 +20,9 @@
     f: "pale yellow star", g: "yellow star", k: "orange star",
     m: "red dwarf",
   };
+  // lithium: the one gentle pressure. tank 120 g, read off the
+  // fuel orb in the room; short hops are free, long crossings burn.
+  const lithiumCost = (ly) => ly < 5 ? 0 : Math.max(1, Math.round((ly - 5) * 1.5));
   const SHAPE = { o: "✦", b: "✦", a: "◆", f: "●", g: "●", k: "■", m: "▲" };
 
   let renderer;
@@ -45,8 +48,11 @@
     },
   };
   const saved = Object.assign(
-    { starId: null, visited: [], res: "270", look: 100, sound: false, style: "drifter", depolarize: false },
+    { starId: null, visited: [], res: "270", look: 100, sound: false, style: "drifter", depolarize: false,
+      lithium: 120, internalLight: true },
     store.load());
+  saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
+  if (typeof saved.internalLight !== "boolean") saved.internalLight = true;
   if (!saved.starId || !G.starById(saved.starId))
     saved.starId = G.startStar().id;
 
@@ -479,6 +485,22 @@
         if (!rib && !band) continue;
         for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
+      // capsule net: floor to ceiling around the bowl, the pilot
+      // walks around it; the fuel orb hangs inside it (drawn live,
+      // its size/flash is the lithium gauge)
+      for (let i = 0; i < 24; i++) {
+        const a = i / 24 * Math.PI * 2;
+        b.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
+          0.016, 0.016, 3.22, 5, P.frame);
+      }
+      for (const ry of [0.7, 1.45, 2.2, 2.95, 3.38])
+        for (let i = 0; i < 36; i++) {
+          const a = (i + 0.5) / 36 * Math.PI * 2;
+          const seg = 2 * Math.PI * 1.8 / 36;
+          const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+          b.box([Math.cos(a) * 1.8, ry, Math.sin(a) * 1.8],
+            horiz ? [0.018, 0.018, seg / 2] : [seg / 2, 0.018, 0.018], P.trim);
+        }
       // main display: front wall text plane (source screen()).
       // frame bezel only — the console quad at z=-3.02 is the one
       // display plane; the old emissive face/bars sat offset from
@@ -500,15 +522,17 @@
         }
       const sc = (v) => v.map((x) => x * S);
       return { b, hull, e, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
-        solids: [], walkSpeed: 2.4, holoScale: S * 0.8,
+        solids: [[0, 0, 1.92 * S]], walkSpeed: 2.4, holoScale: S * 0.8,
         spawn: [0, 1.62, 2.55 * S], helmEye: sc([0, 2.5, -2.55]),
-        holo: sc([0, 0.55, 0]),
+        holo: sc([-2.1, 0.85, 0]),
+        orb: { pos: [0, 2.7, 0], maxR: 1.05 },
         console: { c: sc([0, 1.35, -3.02]), w: 5.5 * S, h: 1.7 * S, n: [0, 0, 1] },
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
           { id: "terminal", label: "main display", pos: [0, 1.62, -2.9 * S], r: 2.2 * S },
-          { id: "chart", label: "chart screen", pos: [3.2 * S, 1.62, -0.36 * S], r: 1.6 * S },
+          { id: "chart", label: "chart screen", pos: [3.2 * S, 1.62, -0.36 * S], r: 1.6 * S,
+            lamp: [3.42 * S, 1.98 * S, -0.78 * S] },
           { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
         ] };
     },
@@ -564,7 +588,7 @@
         holo: [-1.55, 1.32, -0.7],
         console: { c: [2.095, 1.42, -1.5], w: 1.1, h: 0.85, n: [-1, 0, 0] },
         stations: [
-          { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5 },
+          { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5, lamp: [-1.55, 1.62, -0.7] },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
           { id: "terminal", label: "terminal", pos: [1.8, 1.4, -1.5], r: 1.5 },
         ] };
@@ -608,7 +632,7 @@
         holo: [-2.15, 1.75, -0.6],
         console: { c: [2.405, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
         stations: [
-          { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7 },
+          { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7, lamp: [-2.62, 2.48, -1.85] },
           { id: "terminal", label: "terminal", pos: [2.1, 1.5, 1.6], r: 1.5 },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.7], r: 1.3 },
         ] };
@@ -658,7 +682,7 @@
         holo: [-1.35, 1.55, -0.9],
         console: { c: [1.775, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
         stations: [
-          { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4 },
+          { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4, lamp: [-1.72, 2.08, -1.58] },
           { id: "terminal", label: "terminal pod", pos: [1.35, 1.4, -0.9], r: 1.4 },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -1.7], r: 1.25 },
         ] };
@@ -671,13 +695,15 @@
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
   consoleCanvas.width = 1024; consoleCanvas.height = 512;
-  const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0 };
+  const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0,
+    flashRow: -1, flashUntil: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
   const RES_ORDER = ["180", "270", "360", "native"];
   function consoleRows() {
     if (con.page === "prefs") return [
       { label: "cabin style", value: theme().label, act: "style" },
       { label: "depolarize hull", value: saved.depolarize ? "on" : "off", act: "depolarize" },
+      { label: "internal light", value: saved.internalLight ? "on" : "off", act: "light" },
       { label: "sound", value: saved.sound ? "on" : "off", act: "sound" },
       { label: "render height", value: saved.res, act: "res" },
       { label: "look sensitivity", value: String(saved.look), act: "look" },
@@ -685,7 +711,7 @@
     ];
     return [
       { label: "flight control drive", value: statusWord(), act: "chart" },
-      { label: "onboard devices", value: state.system.planets.length + " planets", act: "chart" },
+      { label: "onboard devices", value: "lithium " + Math.round(saved.lithium) + " g", act: "chart" },
       { label: "preferences", value: "depolarize " + (saved.depolarize ? "on" : "off"), act: "prefs" },
       { label: "take the helm", value: "direct control", act: "helm" },
     ];
@@ -703,40 +729,63 @@
       consoleCanvas);
   }
   function drawConsole() {
+    // menu on glass: text floats on the front window with space
+    // behind it — no panel, boxed highlight, chosen row flashes,
+    // live overview under the commands, corner abbreviation.
     const ctx = consoleCanvas.getContext("2d");
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.fillStyle = rgb(P.screen.map((v) => v * 0.55));
+    ctx.clearRect(0, 0, 1024, 512);
+    ctx.fillStyle = rgb(P.screen, 0.16); // faint glass tint only
     ctx.fillRect(0, 0, 1024, 512);
-    ctx.strokeStyle = rgb(P.screenText, 0.5); ctx.lineWidth = 4;
-    ctx.strokeRect(10, 10, 1004, 492);
+    ctx.shadowColor = rgb(P.screenText, 0.65); ctx.shadowBlur = 9;
     ctx.fillStyle = rgb(P.screenText);
     ctx.font = "600 44px ui-monospace, monospace";
-    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 48, 72);
-    ctx.font = "30px ui-monospace, monospace";
-    ctx.globalAlpha = 0.85;
+    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 48, 64);
+    ctx.font = "29px ui-monospace, monospace";
+    ctx.globalAlpha = 0.88;
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
-        " planets · " + statusWord(), 48, 118);
+        " planets · " + statusWord(), 48, 106);
     ctx.globalAlpha = 1;
     const rows = consoleRows();
+    const flashing = state.time < con.flashUntil;
     rows.forEach((row, i) => {
-      const y = 150 + i * 58;
+      const y = 152 + i * 46;
       const hot = i === con.sel; // one selection: prompt, highlight, enter agree
-      if (hot) {
-        ctx.fillStyle = rgb(P.screenText, 0.28);
-        ctx.fillRect(36, y - 38, 952, 52);
+      if (hot) { // boxed highlight, as on the original glass
+        ctx.fillStyle = rgb(P.screenText, 0.16);
+        ctx.fillRect(38, y - 34, 700, 44);
         ctx.strokeStyle = rgb(P.screenText); ctx.lineWidth = 3;
-        ctx.strokeRect(36, y - 38, 952, 52);
+        ctx.strokeRect(38, y - 34, 700, 44);
       }
+      const flash = flashing && i === con.flashRow;
+      ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "700 " : "") + "36px ui-monospace, monospace";
-      ctx.fillText((hot ? "> " : "  ") + row.label, 56, y);
+      ctx.font = (hot ? "700 " : "") + "34px ui-monospace, monospace";
+      ctx.fillText(row.label, 58, y);
       ctx.textAlign = "right";
-      ctx.fillText(row.value, 968, y);
+      ctx.fillText(row.value, 718, y);
       ctx.textAlign = "left";
+      ctx.globalAlpha = 1;
     });
+    // info area under the commands: live overview, always
+    const infoY = 152 + rows.length * 46 + 26;
+    ctx.font = "27px ui-monospace, monospace";
+    ctx.globalAlpha = 0.82;
+    const selRow = rows[con.sel];
+    ctx.fillText(selRow ? "▸ " + selRow.label +
+      (selRow.value ? " — " + selRow.value : "") : "", 48, infoY);
+    ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
+      statusWord() + " · " + (state.star ? state.star.code : ""), 48, infoY + 38);
+    ctx.globalAlpha = 1;
+    // corner abbreviation, so you know where you are at a glance
+    ctx.textAlign = "right";
+    ctx.font = "600 30px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 976, 482);
+    ctx.textAlign = "left";
+    ctx.shadowBlur = 0;
     con.dirty = false;
     if (cabin && cabin.consoleQuad) renderer.updateTexture(cabin.consoleQuad);
   }
@@ -756,7 +805,7 @@
     const v = (hit[1] - spec.c[1]) / spec.h + 0.5;
     if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
     const canvasY = (1 - v) * 512;
-    const row = Math.floor((canvasY - 112) / 58);
+    const row = Math.floor((canvasY - 118) / 46);
     return row >= 0 && row < consoleRows().length ? row : -1;
   }
   function consoleGaze() {
@@ -768,6 +817,7 @@
     const rows = consoleRows();
     if (i < 0 || i >= rows.length) return false;
     con.sel = i;
+    con.flashRow = i; con.flashUntil = state.time + 0.55; // chosen row flashes
     const act = rows[i].act;
     const step = dirSign || 1;
     if (act === "prefs") { con.page = "prefs"; con.sel = 0; con.kb = true; }
@@ -780,6 +830,9 @@
     } else if (act === "depolarize") {
       saved.depolarize = !saved.depolarize; store.save();
       flashStatus(saved.depolarize ? "depolarize acquired" : "depolarize disabled", 5);
+    } else if (act === "light") {
+      saved.internalLight = !saved.internalLight; store.save();
+      flashStatus(saved.internalLight ? "internal light on" : "internal light off", 4);
     } else if (act === "sound") {
       $("btn-sound").click();
     } else if (act === "res") {
@@ -800,7 +853,8 @@
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
       holo: room.holo, stations: room.stations,
       walkSpeed: room.walkSpeed || 1.82, holoScale: room.holoScale || 1,
-      console: room.console, consoleQuad: makeConsoleQuad(room.console) };
+      console: room.console, consoleQuad: makeConsoleQuad(room.console),
+      orb: room.orb || null };
   }
 
   let cabin = buildCabin();
@@ -836,6 +890,11 @@
     if (ev.code === "KeyF") toggleHelm();
     if (ev.code === "KeyE") interact();
     if (ev.code === "KeyO") toggleOrbit();
+    if (ev.code === "KeyI" && state.mode === "cabin") { // manual: i = internal light
+      saved.internalLight = !saved.internalLight; store.save();
+      flashStatus(saved.internalLight ? "internal light on" : "internal light off", 4);
+      con.dirty = true;
+    }
     if (ev.code === "Enter" && state.mode === "chart") startDrive();
     if (ev.code === "Escape" && state.mode === "chart") closeChart();
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(ev.code))
@@ -1020,6 +1079,8 @@
       duration: clamp(7 + dist3(state.star.pos, target.pos) * 0.55, 8, 34), // oz dec 28: wind-up/travel/wind-down, distance-scaled, vast
       fromYaw: state.ship.yaw, fromPitch: state.ship.pitch,
       distance: dist3(state.star.pos, target.pos),
+      lithiumCost: lithiumCost(dist3(state.star.pos, target.pos)),
+      lithiumStart: saved.lithium,
     };
     setMode("drive");
     audioDrive();
@@ -1196,16 +1257,21 @@
   function updateDrive(dt) {
     const d = state.drive;
     d.t += dt / d.duration;
+    // the orb shrinks as the crossing burns
+    saved.lithium = clamp(d.lithiumStart - d.lithiumCost * clamp(d.t, 0, 1), 0, 120);
     if (d.t >= 1) {
       const target = d.target;
       state.drive = null;
+      saved.lithium = clamp(d.lithiumStart - d.lithiumCost, 0, 120);
+      store.save();
       enterSystem(target, true);
       setMode("helm");
       flashFade();
       flashStatus("calibrated", 7);
       showReadout(target.code, [
         CLASS_WORDS[target.cls] + " · " + d.distance.toFixed(1) + " ly",
-        "vimana flight complete · lithium " + Math.round(d.distance * 3) + " g",
+        "vimana flight complete · lithium " + d.lithiumCost + " g burned · " +
+          Math.round(saved.lithium) + " g left",
         state.system.planets.length + " planets — fly, or chart onward",
       ]);
     }
@@ -1375,19 +1441,54 @@
   function drawCabin(vpCabin, camPos) {
     renderer.clearDepth();
     const lightDir = [0.25, 0.9, 0.35];
-    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, ambient: theme().cabinAmbient, noCull: true });
+    // interior tinted by the local star; internal light toggle
+    // dims the room and kills the orb, as in the original
+    const sc = state.star ? state.star.color : [1, 1, 1];
+    const lightColor = [0, 1, 2].map((i) => lerp(1, sc[i], 0.55));
+    const amb = theme().cabinAmbient * (saved.internalLight ? 1 : 0.32);
+    renderer.draw(cabin.solid, { vp: vpCabin, camPos, lightDir, lightColor, ambient: amb, noCull: true });
     renderer.draw(cabin.emissive, { vp: vpCabin, camPos, lightDir,
-      ambient: 1, emissive: 1, noCull: true });
+      ambient: 1, emissive: 1, noCull: true,
+      blend: saved.internalLight ? null : "alpha",
+      alpha: saved.internalLight ? 1 : 0.4 });
     // hull: solid by default; depolarized, the panels go smoked
     // glass and space shows through the framed subdivisions
     if (saved.depolarize)
-      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
-        ambient: theme().cabinAmbient, noCull: true,
-        blend: "alpha", alpha: 0.34 });
+      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
+        ambient: amb, noCull: true, blend: "alpha", alpha: 0.34 });
     else
-      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir,
-        ambient: theme().cabinAmbient, noCull: true });
+      renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
+        ambient: amb, noCull: true });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
+    // fuel orb: size and flash are the lithium gauge. big and
+    // flashing at 120 g, a dull ember near empty.
+    if (cabin.orb) {
+      const frac = clamp(saved.lithium / 120, 0, 1);
+      const flash = frac > 0.75 ? 0.75 + 0.25 * Math.sin(state.time * 6) : 1;
+      const r = cabin.orb.maxR * (0.22 + 0.78 * Math.sqrt(frac)) *
+        (1 + 0.03 * Math.sin(state.time * 6) * frac);
+      const pos = cabin.orb.pos;
+      const lit = saved.internalLight;
+      renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
+        blend: "add", alpha: lit ? 0.5 * flash : 0.03, noCull: true,
+        model: L.mul(L.translate(pos[0], pos[1], pos[2]), L.scale(r, r, r)) });
+      renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
+        blend: "add", alpha: lit ? 0.22 * flash : 0.015, noCull: true,
+        model: L.mul(L.translate(pos[0], pos[1], pos[2]),
+          L.scale(r * 1.9, r * 1.9, r * 1.9)) });
+    }
+    // proximity lamp: standing in front of a screen lights it —
+    // presence is the switch, no use key needed to wake it
+    const near = stationNear();
+    for (const st of cabin.stations) {
+      if (!st.lamp) continue;
+      const awake = near && near.id === st.id;
+      const lr = awake ? 0.085 + 0.02 * Math.sin(state.time * 5) : 0.045;
+      renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
+        blend: "add", alpha: awake ? 0.95 : 0.18, noCull: true,
+        model: L.mul(L.translate(st.lamp[0], st.lamp[1], st.lamp[2]),
+          L.scale(lr, lr, lr)) });
+    }
     // chart hologram: nearby stars turning slowly over the table.
     // depth-tested against cabin + console (drawn after, blend keeps
     // depth test on), clamped small, and dimmed out entirely while
@@ -1642,7 +1743,8 @@
     $("btn-drive").hidden = !(mode === "chart" && sel && sel.id !== state.star.id);
     if (sel && mode === "chart")
       $("btn-drive").textContent = "drive [enter] · " +
-        dist3(state.star.pos, sel.pos).toFixed(1) + " ly";
+        dist3(state.star.pos, sel.pos).toFixed(1) + " ly · " +
+        lithiumCost(dist3(state.star.pos, sel.pos)) + " g";
     const t = state.target;
     $("btn-orbit").hidden = !(mode === "helm" && t && t.kind === "planet" &&
       (state.orbit || t.dist < t.planet.radius * 9));
@@ -1685,6 +1787,18 @@
     const el = $("status");
     const word = statusWord();
     if (el.textContent !== word) el.textContent = word;
+    // visor rim: hotkeys for the current menu on top, ship facts below
+    const keysEl = $("visor-keys");
+    const keysText = state.mode === "cabin"
+      ? (con.page === "prefs" ? "arrows select · enter change · esc back"
+        : "m chart · f helm · e use · i light")
+      : state.mode === "chart" ? "click star · enter drive · m close"
+      : state.mode === "helm" ? "w/s thrust · b brake · o orbit · m chart · f stand"
+      : "";
+    if (keysEl.textContent !== keysText) keysEl.textContent = keysText;
+    const botEl = $("visor-bottom");
+    const botText = "lithium " + Math.round(saved.lithium) + " g · " + word;
+    if (botEl.textContent !== botText) botEl.textContent = botText;
   }
   function updatePrompt() {
     const el = $("prompt");
@@ -1696,7 +1810,7 @@
         text = (isTouch ? "tap row — " : "click / e — ") + row.label +
           (row.value ? ": " + row.value : "");
       }
-      else if (st) text = (isTouch ? "tap — " : "e — ") + st.label +
+      else if (st) text = st.label + " awake — " + (isTouch ? "tap" : "e") +
         (st.id === "terminal" ? " · preferences" : "");
       else if (!isTouch && !pointerLocked) text = "click to look · wasd walk · m chart · f helm";
       else if (!isTouch) text = "wasd walk · face a station, e to use · m chart · f helm";
@@ -1713,7 +1827,7 @@
       else if (phase === "ignition") text = "ignition — " + d.target.code;
       else if (phase === "driving" || phase === "linking") text =
         phase + " · " + (d.distance * (1 - t)).toFixed(1) +
-        " ly · lithium " + Math.round(d.distance * 3 * t) + " g";
+        " ly · lithium " + Math.round(saved.lithium) + " g";
       else if (phase === "parking") text = "parking — " + d.target.code;
       else text = "calibrated — " + d.target.code;
     } else if (state.mode === "helm" && state.orbit) {
@@ -1889,6 +2003,7 @@
     $("set-style").value = saved.style;
     $("set-depolarize").checked = !!saved.depolarize;
     $("set-sound").checked = !!saved.sound;
+    $("set-light").checked = !!saved.internalLight;
     if (document.pointerLockElement) document.exitPointerLock();
   }
   $("btn-settings").addEventListener("click", () => openSettings(false));
@@ -1896,6 +2011,9 @@
     saved.depolarize = ev.target.checked;
     store.save();
     flashStatus(saved.depolarize ? "depolarize acquired" : "depolarize disabled", 5);
+  });
+  $("set-light").addEventListener("change", (ev) => {
+    saved.internalLight = ev.target.checked; store.save(); con.dirty = true;
   });
   $("set-sound").addEventListener("change", (ev) => {
     if (ev.target.checked !== saved.sound) $("btn-sound").click();
@@ -1927,6 +2045,7 @@
     if (gaze >= 0 && !con.kb && con.sel !== gaze) {
       con.sel = gaze; con.dirty = true;
     }
+    if (state.time < con.flashUntil) con.dirty = true;
     con.clock += dt;
     if (con.clock > 0.5) { con.clock = 0; con.dirty = true; }
     if (con.dirty) drawConsole();

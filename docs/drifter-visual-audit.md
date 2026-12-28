@@ -100,3 +100,24 @@ interaction points stay at human height; console gaze reach
 extended so rows are usable from across the room. other interiors
 unchanged. oz eyeball is the gate on whether 2.25x lands at
 small-house; source math no longer is.
+
+## manual-gap pass, 2026-12-28 (oz said yes)
+
+implemented from docs/source-study-manual.md gaps 1-4, 8 + visor
+touches: fuel orb center room (size/flash = lithium, 120 g tank,
+drive burns, free under 5 ly) inside a capsule net floor-to-ceiling
+(walk around it); menu-on-glass presentation (text floats, boxed
+highlight, chosen row flashes, info area under commands, corner
+"fcs menu"/"prefs" abbreviation); proximity activation (chart
+screen lamp lights + "awake" prompt when you stand there, e/tap
+still works, all interiors); internal light preference + i key
+(dims cabin, kills orb); star-tinted cabin ambient by current
+star class; visor rim (hotkey hints top, lithium/status bottom,
+corner leds).
+
+still gaps: aim-at-sky targeting, landing sector station (2b),
+roof/cupola, documenting camera verb, units flavor, box-blur
+softness, frame-decay drive, lithium refuel/rescue (orb can empty;
+drive still allowed at 0 g so no softlock until refuel exists),
+goesnet screen content. deviations kept named: direct control,
+chart, touch verbs, extra interiors, 2.25x scale.

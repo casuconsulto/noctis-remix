@@ -12,6 +12,12 @@
 <body>
 <canvas id="view"></canvas>
 
+<div id="visor" aria-hidden="true">
+  <div id="visor-keys"></div>
+  <div id="visor-bottom"></div>
+  <span class="visor-led led-tl"></span><span class="visor-led led-tr"></span>
+  <span class="visor-led led-bl"></span><span class="visor-led led-br"></span>
+</div>
 <div id="labels" aria-hidden="true"></div>
 <div id="reticle" aria-hidden="true"></div>
 <div id="fade" aria-hidden="true"></div>
@@ -62,6 +68,9 @@
   </label>
   <label>sound
     <input id="set-sound" type="checkbox">
+  </label>
+  <label>internal light
+    <input id="set-light" type="checkbox">
   </label>
   <label>render height
     <select id="set-res">
