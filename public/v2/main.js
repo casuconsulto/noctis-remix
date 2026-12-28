@@ -59,7 +59,11 @@
   // while believing it had migrated to native. this bump only
   // consumes its flag when it actually applies (or native is
   // already set); a narrow first load leaves it pending.
-  if (window.innerWidth > 700 && !saved.resNativeV2) {
+  // coarse pointers never migrate to native: a landscape phone
+  // is >700 wide but native backing (~1.3M px) can tank fps
+  // and make drag look feel sluggish (oz iphone, dec 28)
+  if (window.innerWidth > 700 && !saved.resNativeV2 &&
+      !window.matchMedia("(pointer: coarse)").matches) {
     if (saved.res !== "native") saved.res = "native";
     saved.resNativeV2 = true; store.save();
   }
@@ -1214,8 +1218,16 @@
       pinchDist = d;
       return;
     }
-    if (pointers.size === 1 && !pointerLocked)
-      look(dx * 0.8, dy * 0.8); // drag gain halved, oz dec 28
+    if (pointers.size === 1 && !pointerLocked) {
+      // touch drag gain (oz iphone dec 28: sluggish). look() is
+      // 0.0021 rad/px; at the old 0.8 drag factor a full 390px
+      // phone swipe turned only ~37 degrees. touch at 2.6 turns
+      // ~122 degrees per full-width swipe, ~31 per 100px.
+      // mouse drag (unlocked desktop) stays 0.8. no smoothing
+      // or lerp anywhere in the look path: direct, same frame.
+      const gain = ev.pointerType === "mouse" ? 0.8 : 2.6;
+      look(dx * gain, dy * gain);
+    }
   });
   function pointerEnd(ev) {
     const wasTap = pointers.has(ev.pointerId) && dragMoved < 9 &&
@@ -2251,8 +2263,16 @@
     let h;
     if (saved.res === "native") h = Math.round(cssH * Math.min(devicePixelRatio || 1, 2));
     else h = parseInt(saved.res, 10);
+    let w = Math.round(h * cssW / Math.max(cssH, 1));
+    // mobile fps cap: coarse pointers render at most ~850k px
+    // however the res setting got set; drag responsiveness
+    // outranks backing-store pixels on a phone
+    if (window.matchMedia("(pointer: coarse)").matches && w * h > 850000) {
+      const k = Math.sqrt(850000 / (w * h));
+      h = Math.round(h * k); w = Math.round(w * k);
+    }
     canvas.height = Math.max(90, h);
-    canvas.width = Math.max(120, Math.round(h * cssW / Math.max(cssH, 1)));
+    canvas.width = Math.max(120, w);
   }
   window.addEventListener("resize", applyResolution);
   // settings live in the ship: the terminal/main display opens
@@ -2342,6 +2362,7 @@
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
   ]);
   window.NoctisDebug = { state, stationNear, updatePrompt, con, updateCabin, keys,
+    look, applyResolution,
     consoleRows, consoleActivate, consoleGaze, interact, saved,
     get cabin() { return cabin; } };
   requestAnimationFrame(frame);
