@@ -464,6 +464,7 @@
       // named deviation: window band above the main display for
       // direct-control helm (source sees space via dome/depolarize).
       const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
+      const net = new L.Builder(); // drawn translucent, see drawCabin
       shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
         win: { x0: -2.6, x1: 2.6, y0: 2.2, y1: 3.15 }, mullions: 2,
         noDoor: true, noSill: true });
@@ -480,34 +481,37 @@
         const ay = (ys[0] + ys[1] + ys[2]) / 3;
         if (ay < 2.1) continue; // rim 0.52 above eye, as source
         const ang = Math.atan2((zs[0]+zs[1]+zs[2]) / 3, (xs[0]+xs[1]+xs[2]) / 3);
-        const rib = Math.abs(Math.sin(ang * 9)) < 0.16;
-        const band = Math.abs(ay - 2.55) < 0.09 || ay > 3.3;
+        const rib = Math.abs(Math.sin(ang * 9)) < 0.05;
+        const band = Math.abs(ay - 2.55) < 0.03 || ay > 3.36;
         if (!rib && !band) continue;
         for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
       // capsule net: floor to ceiling around the bowl, the pilot
       // walks around it; the fuel orb hangs inside it (drawn live,
       // its size/flash is the lithium gauge)
-      for (let i = 0; i < 24; i++) {
-        const a = i / 24 * Math.PI * 2;
-        b.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
-          0.007, 0.007, 3.22, 5, P.frame);
+      // fine net, not planks: 12 ribs, near-black, drawn at low
+      // alpha so sightlines to display/screens stay clear
+      const netCol = [0.05, 0.055, 0.06];
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        net.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
+          0.003, 0.003, 3.22, 5, netCol);
       }
       // rings kept clear of the eye line: a ring at eye height
       // reads as a beam across the whole view
-      for (const ry of [0.35, 0.95, 1.5, 2.05, 2.6, 3.15, 3.38])
+      for (const ry of [0.35, 1.05, 2.15, 3.3])
         for (let i = 0; i < 36; i++) {
           const a = (i + 0.5) / 36 * Math.PI * 2;
           const seg = 2 * Math.PI * 1.8 / 36;
           const horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
-          b.box([Math.cos(a) * 1.8, ry, Math.sin(a) * 1.8],
-            horiz ? [0.007, 0.007, seg / 2] : [seg / 2, 0.007, 0.007], P.trim);
+          net.box([Math.cos(a) * 1.8, ry, Math.sin(a) * 1.8],
+            horiz ? [0.003, 0.003, seg / 2] : [seg / 2, 0.003, 0.003], netCol);
         }
       // main display: front wall text plane (source screen()).
       // frame bezel only — the console quad at z=-3.02 is the one
       // display plane; the old emissive face/bars sat offset from
       // it and in front of it, doubling the panel into green bars.
-      b.box([0, 1.35, -3.06], [2.79, 0.89, 0.03], P.frame);
+      b.box([-1.15, 1.35, -3.06], [0.78, 0.89, 0.03], P.frame);
       // right wall trio beside capsule, source size/positions.
       // bare bezels: readable chart quads carry their content
       for (const z of [-1.17, -0.36, 0.46])
@@ -542,6 +546,39 @@
         b.cylinder([-3.25, 0.9, z - 0.18], 0.09, 0.09, 0.34, 10, P.trim, P.frame);
         b.cylinder([-3.25, 0.9, z + 0.16], 0.07, 0.07, 0.26, 10, P.frame, P.trim);
       }
+      // warm light pools on the deck where the pilot stands
+      for (const [px, pz] of [[-2.2, 2.3], [2.6, -0.4], [-1.2, -2.2], [0, 2.4]])
+        e.cylinder([px, 0.015, pz], 0.85, 0.85, 0.012, 24, [0.4, 0.29, 0.16]);
+      // wall panels + vents at human height, both side walls
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const z = -2.4 + i * 1.2;
+        if (side > 0 && z > -1.8 && z < 1.0) continue; // screens live here
+        b.box([side * 3.5, 1.2, z], [0.03, 0.5, 0.5], P.wallDark);
+        b.box([side * 3.47, 1.2, z], [0.02, 0.42, 0.42], P.frame);
+        for (let v = 0; v < 4; v++)
+          b.box([side * 3.45, 0.95 + v * 0.16, z], [0.015, 0.025, 0.34], P.trim);
+      }
+      // conduit runs + junction boxes, front wall flanks
+      for (const side of [-1, 1]) {
+        b.box([side * 2.9, 1.0, -3.02], [0.45, 0.035, 0.035], P.frame);
+        b.box([side * 2.9, 1.55, -3.02], [0.45, 0.025, 0.025], P.trim);
+        b.box([side * 3.25, 1.28, -3.0], [0.14, 0.2, 0.05], P.wallDark);
+        e.box([side * 3.25, 1.38, -2.96], [0.03, 0.03, 0.015], P.screenText);
+      }
+      // floor guide stripes along the walkways
+      for (const side of [-1, 1]) {
+        b.box([side * 2.55, 0.014, 0], [0.06, 0.012, 2.9], P.trim);
+        b.box([side * 2.38, 0.014, 0], [0.025, 0.012, 2.9], P.frame);
+      }
+      b.box([0, 0.014, 2.55], [3.4, 0.012, 0.06], P.trim);
+      // lower visual ceiling: dropped beams + hanging warm lights
+      for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) {
+        b.box([0, 2.62, z], [3.54, 0.09, 0.09], P.wallDark);
+        for (const x of [-2.4, 0, 2.4]) {
+          b.box([x, 2.5, z], [0.03, 0.06, 0.03], P.frame);
+          e.box([x, 2.42, z], [0.16, 0.035, 0.09], P.light);
+        }
+      }
       // named deviation, oz-directed 2026-12-28: source dimensions
       // felt like "a small room in a house, not a whole spaceship",
       // so the drifter scales up 2.25x (small house, not massive),
@@ -550,11 +587,11 @@
       // floor plan scales 2.25x, height only 1.35x: wide and
       // low-ceilinged reads small-house; uniform scale read hangar
       const S = 2.25, SY = 1.35;
-      for (const bd of [b, hull, e])
+      for (const bd of [b, hull, e, net])
         for (let i = 0; i < bd.data.length; i += 9) {
           bd.data[i] *= S; bd.data[i + 1] *= SY; bd.data[i + 2] *= S;
         }
-      return { b, hull, e, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
+      return { b, hull, e, net, bounds: { x: 3.0 * S, z0: -2.8 * S, z1: 2.7 * S },
         // capsule solid with half a metre of clearance: walking
         // forward stops at the net, never clips into it
         solids: [[0, 0, 1.8 * S + 0.5], [-3.25 * S, -1.9 * S, 0.95],
@@ -568,14 +605,14 @@
         // orb hangs above the eye line, small and warm: a gauge
         // you glance up at, not a sun in the sightline
         orb: { pos: [0, 3.05, 0], maxR: 0.42 },
-        console: { c: [0, 1.35 * SY, -3.02 * S], w: 5.5 * S, h: 1.7 * SY, n: [0, 0, 1] },
+        console: { c: [-1.15 * S, 1.35 * SY, -3.02 * S], w: 1.53 * S, h: 1.7 * SY, n: [0, 0, 1] },
         quads: [-1.17, -0.36, 0.46].map((z) => ({
           c: [3.46 * S, 1.67 * SY, z * S], w: 0.75 * S, h: 0.51 * SY, n: [-1, 0, 0] })),
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
-          { id: "terminal", label: "main display", pos: [0, 1.62, -2.9 * S], r: 2.2 * S },
-          { id: "chart", label: "chart screen", pos: [6.85, 1.62, -0.36 * S], r: 2.3,
+          { id: "terminal", label: "main display", pos: [-1.15 * S, 1.62, -2.9 * S], r: 2.2 * S },
+          { id: "chart", label: "chart screen", pos: [7.1, 1.62, -0.36 * S], r: 3.6,
             lamp: [3.4 * S, 2.02 * SY, -0.78 * S] },
           { id: "helm", label: "take the helm", pos: [0, 1.62, -2.45 * S], r: 1.4 * S },
         ] };
@@ -630,7 +667,7 @@
           [0.7, 2.3, 0.85], [-1.9, 1.2, 0.6]],
         spawn: [0, 1.62, 1.4], helmEye: [0, 1.62, -2.3],
         holo: [-1.55, 1.32, -0.7],
-        console: { c: [2.095, 1.42, -1.5], w: 1.1, h: 0.85, n: [-1, 0, 0] },
+        console: { c: [2.095, 1.42, -1.5], w: 1.275, h: 0.85, n: [-1, 0, 0] },
         stations: [
           { id: "chart", label: "chart table", pos: [-1.55, 1.2, -0.7], r: 1.5, lamp: [-1.55, 1.62, -0.7] },
           { id: "helm", label: "take the helm", pos: [0, 1.4, -2.2], r: 1.3 },
@@ -674,7 +711,7 @@
           [-0.6, 2.55, 0.8]],
         spawn: [0, 1.62, 1.6], helmEye: [0, 1.72, -2.75],
         holo: [-2.15, 1.75, -0.6],
-        console: { c: [2.405, 1.65, 1.6], w: 0.95, h: 0.75, n: [-1, 0, 0] },
+        console: { c: [2.405, 1.65, 1.6], w: 1.125, h: 0.75, n: [-1, 0, 0] },
         quads: [{ c: [-2.66, 1.75, -0.6], w: 2.4, h: 1.3, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart wall", pos: [-2.3, 1.6, -0.6], r: 1.7, lamp: [-2.62, 2.48, -1.85] },
@@ -725,7 +762,7 @@
           [0.6, 2.15, 0.8], [0, -2.55, 0.8]],
         spawn: [0, 1.62, 1.2], helmEye: [0, 1.58, -1.95],
         holo: [-1.35, 1.55, -0.9],
-        console: { c: [1.775, 1.55, -0.9], w: 1.25, h: 0.9, n: [-1, 0, 0] },
+        console: { c: [1.775, 1.55, -0.9], w: 1.35, h: 0.9, n: [-1, 0, 0] },
         quads: [{ c: [-1.76, 1.55, -0.9], w: 1.25, h: 0.9, n: [1, 0, 0] }],
         stations: [
           { id: "chart", label: "chart pod", pos: [-1.35, 1.4, -0.9], r: 1.4, lamp: [-1.72, 2.08, -1.58] },
@@ -740,7 +777,7 @@
   // the original: gaze at a row, click/e to change it; tap a row on
   // touch; arrows + enter. the DOM panel is fallback only.
   const consoleCanvas = document.createElement("canvas");
-  consoleCanvas.width = 1024; consoleCanvas.height = 512;
+  consoleCanvas.width = 1536; consoleCanvas.height = 1024;
   const con = { page: "status", sel: 0, gaze: -1, kb: false, dirty: true, clock: 0,
     flashRow: -1, flashUntil: 0 };
   const STYLE_ORDER = ["drifter", "house", "clean", "arcade"];
@@ -765,42 +802,42 @@
   // chart screens carry readable content, not glyph bars: nearby
   // stars plotted with codes, here-star ringed, lithium under
   const chartCanvas = document.createElement("canvas");
-  chartCanvas.width = 640; chartCanvas.height = 400;
+  chartCanvas.width = 1280; chartCanvas.height = 512;
   function drawChartScreens() {
     const ctx = chartCanvas.getContext("2d");
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.fillStyle = "#04120a"; ctx.fillRect(0, 0, 640, 400);
-    ctx.strokeStyle = rgb(P.screenText, 0.18); ctx.lineWidth = 1;
+    ctx.fillStyle = "#04120a"; ctx.fillRect(0, 0, 1280, 512);
+    ctx.strokeStyle = rgb(P.screenText, 0.14); ctx.lineWidth = 2;
     for (let i = 1; i < 8; i++) {
-      ctx.beginPath(); ctx.moveTo(i * 80, 0); ctx.lineTo(i * 80, 400); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * 50); ctx.lineTo(640, i * 50); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i * 160, 0); ctx.lineTo(i * 160, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(1280, i * 64); ctx.stroke();
     }
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 26px ui-monospace, monospace";
-    ctx.fillText("chart · " + (state.star ? state.star.code : "—"), 22, 38);
+    ctx.font = "600 44px ui-monospace, monospace";
+    ctx.fillText("chart · " + (state.star ? state.star.code : "—"), 36, 60);
     const stars = state.chart.stars.slice(0, 60);
     let labelled = 0;
     for (const st of stars) {
       if (!state.star) break;
       const dx = (st.pos[0] - state.star.pos[0]) / 62, dz = (st.pos[2] - state.star.pos[2]) / 62;
-      const x = 320 + dx * 290, y = 205 + dz * 165;
-      if (x < 8 || x > 632 || y < 48 || y > 360) continue;
+      const x = 640 + dx * 560, y = 272 + dz * 185;
+      if (x < 16 || x > 1264 || y < 84 || y > 452) continue;
       const here = st.id === state.star.id;
       ctx.fillStyle = here ? "#ffe9a8" : rgb(tint(st.color));
-      ctx.beginPath(); ctx.arc(x, y, here ? 6 : 3.5, 0, 7); ctx.fill();
-      if (here) { ctx.strokeStyle = "#ffe9a8"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(x, y, 13, 0, 7); ctx.stroke(); }
-      if ((here || labelled < 7) && Math.hypot(dx, dz) < 0.55) {
-        ctx.fillStyle = rgb(P.screenText, 0.9);
-        ctx.font = "19px ui-monospace, monospace";
-        ctx.fillText(st.code, x + 10, y + 6); labelled++;
+      ctx.beginPath(); ctx.arc(x, y, here ? 10 : 6, 0, 7); ctx.fill();
+      if (here) { ctx.strokeStyle = "#ffe9a8"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, 21, 0, 7); ctx.stroke(); }
+      if ((here || labelled < 3) && Math.hypot(dx, dz) < 0.5) {
+        ctx.fillStyle = rgb(P.screenText, 0.95);
+        ctx.font = "600 32px ui-monospace, monospace";
+        ctx.fillText(st.code, x + 16, y + 10); labelled++;
       }
     }
-    ctx.fillStyle = rgb(P.screenText, 0.85);
-    ctx.font = "21px ui-monospace, monospace";
+    ctx.fillStyle = rgb(P.screenText, 0.92);
+    ctx.font = "600 36px ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " + statusWord() +
-      " · stand here, e for chart", 22, 382);
+      " · e for chart", 36, 486);
     if (cabin && cabin.quads)
       for (const q of cabin.quads) renderer.updateTexture(q);
   }
@@ -818,60 +855,64 @@
   }
   function drawConsole() {
     // menu on glass: text floats on the front window with space
-    // behind it — no panel, boxed highlight, chosen row flashes,
-    // live overview under the commands, corner abbreviation.
+    // behind it — boxed highlight, chosen row flashes, live
+    // overview under the commands, corner abbreviation. canvas
+    // 1536x1024 matches the quad aspect (1.5) so glyphs are
+    // never stretched; rows are 98px apart under a 64px font,
+    // so lines cannot overlap.
     const ctx = consoleCanvas.getContext("2d");
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.clearRect(0, 0, 1024, 512);
-    ctx.fillStyle = rgb(P.screen, 0.16); // faint glass tint only
-    ctx.fillRect(0, 0, 1024, 512);
-    ctx.shadowColor = rgb(P.screenText, 0.65); ctx.shadowBlur = 9;
+    ctx.clearRect(0, 0, 1536, 1024);
+    ctx.fillStyle = rgb(P.screen, 0.42); // glass tint, enough for contrast
+    ctx.fillRect(0, 0, 1536, 1024);
+    ctx.shadowColor = rgb(P.screenText, 0.5); ctx.shadowBlur = 4;
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 44px ui-monospace, monospace";
-    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 48, 64);
-    ctx.font = "29px ui-monospace, monospace";
-    ctx.globalAlpha = 0.88;
+    ctx.font = "600 76px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 72, 104);
+    ctx.font = "46px ui-monospace, monospace";
+    ctx.globalAlpha = 0.92;
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
-        " planets · " + statusWord(), 48, 106);
+        " planets · " + statusWord(), 72, 172);
     ctx.globalAlpha = 1;
     const rows = consoleRows();
     const flashing = state.time < con.flashUntil;
     rows.forEach((row, i) => {
-      const y = 152 + i * 46;
+      const y = 268 + i * 98;
       const hot = i === con.sel; // one selection: prompt, highlight, enter agree
       if (hot) { // boxed highlight, as on the original glass
         ctx.fillStyle = rgb(P.screenText, 0.16);
-        ctx.fillRect(38, y - 34, 700, 44);
-        ctx.strokeStyle = rgb(P.screenText); ctx.lineWidth = 3;
-        ctx.strokeRect(38, y - 34, 700, 44);
+        ctx.fillRect(56, y - 66, 1240, 84);
+        ctx.strokeStyle = rgb(P.screenText); ctx.lineWidth = 4;
+        ctx.strokeRect(56, y - 66, 1240, 84);
       }
       const flash = flashing && i === con.flashRow;
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "700 " : "") + "34px ui-monospace, monospace";
-      ctx.fillText(row.label, 58, y);
+      ctx.font = (hot ? "700 " : "") + "64px ui-monospace, monospace";
+      ctx.fillText(row.label, 84, y);
       ctx.textAlign = "right";
-      ctx.fillText(row.value, 718, y);
+      ctx.fillText(row.value, 1268, y);
       ctx.textAlign = "left";
       ctx.globalAlpha = 1;
     });
     // info area under the commands: live overview, always
-    const infoY = 152 + rows.length * 46 + 26;
-    ctx.font = "27px ui-monospace, monospace";
-    ctx.globalAlpha = 0.82;
+    const infoY = 268 + rows.length * 98 + 36;
+    ctx.font = "44px ui-monospace, monospace";
+    ctx.globalAlpha = 0.88;
     const selRow = rows[con.sel];
     ctx.fillText(selRow ? "▸ " + selRow.label +
-      (selRow.value ? " — " + selRow.value : "") : "", 48, infoY);
-    ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
-      statusWord() + " · " + (state.star ? state.star.code : ""), 48, infoY + 38);
+      (selRow.value ? " — " + selRow.value : "") : "", 72, infoY);
+    if (rows.length < 7)
+      ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " +
+        statusWord() + " · " + (state.star ? state.star.code : ""), 72, infoY + 62);
     ctx.globalAlpha = 1;
     // corner abbreviation, so you know where you are at a glance
     ctx.textAlign = "right";
-    ctx.font = "600 30px ui-monospace, monospace";
-    ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 976, 482);
+    ctx.font = "600 48px ui-monospace, monospace";
+    ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1464, 962);
     ctx.textAlign = "left";
     ctx.shadowBlur = 0;
     con.dirty = false;
@@ -892,8 +933,8 @@
     const u = ((hit[0]-spec.c[0])*right[0] + (hit[2]-spec.c[2])*right[2]) / spec.w + 0.5;
     const v = (hit[1] - spec.c[1]) / spec.h + 0.5;
     if (u < 0 || u > 1 || v < 0 || v > 1) return -1;
-    const canvasY = (1 - v) * 512;
-    const row = Math.floor((canvasY - 118) / 46);
+    const canvasY = (1 - v) * 1024;
+    const row = Math.floor((canvasY - 202) / 98);
     return row >= 0 && row < consoleRows().length ? row : -1;
   }
   function consoleGaze() {
@@ -937,6 +978,7 @@
     const P = theme().pal;
     const room = INTERIORS[theme().furniture](P);
     return { solid: renderer.mesh(room.b), hull: renderer.mesh(room.hull),
+      net: room.net ? renderer.mesh(room.net) : null,
       emissive: renderer.mesh(room.e), bounds: room.bounds,
       solids: room.solids, spawn: room.spawn, helmEye: room.helmEye,
       holo: room.holo, stations: room.stations,
@@ -1057,7 +1099,7 @@
       return;
     }
     if (pointers.size === 1 && !pointerLocked)
-      look(dx * 1.6, dy * 1.6);
+      look(dx * 0.8, dy * 0.8); // drag gain halved, oz dec 28
   });
   function pointerEnd(ev) {
     const wasTap = pointers.has(ev.pointerId) && dragMoved < 9 &&
@@ -1140,8 +1182,8 @@
       if (d > st.r) continue;
       const to = st.pos.map((v, i) => v - p[i]);
       const dot = (to[0]*fwd[0] + to[1]*fwd[1] + to[2]*fwd[2]) / (d || 1);
-      if (dot < 0.15 && d > 0.9) continue; // must roughly face it
-      const score = dot - d * 0.18;
+      if (dot < -0.05 && d > 1.2) continue; // proximity wakes it; only facing fully away refuses
+      const score = dot - d * 0.12;
       if (score > bestScore) { bestScore = score; best = st; }
     }
     return best;
@@ -1550,6 +1592,8 @@
     else
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
+    if (cabin.net) renderer.draw(cabin.net, { vp: vpCabin, camPos, lightDir,
+      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.5 });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
     if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin);
     // fuel orb: size and flash are the lithium gauge. big and
@@ -1578,9 +1622,9 @@
     for (const st of cabin.stations) {
       if (!st.lamp) continue;
       const awake = near && near.id === st.id;
-      const lr = awake ? 0.13 + 0.025 * Math.sin(state.time * 5) : 0.055;
+      const lr = awake ? 0.18 + 0.03 * Math.sin(state.time * 5) : 0.08;
       renderer.draw(unitSphere, { vp: vpCabin, camPos, emissive: 1, ambient: 1,
-        blend: "add", alpha: awake ? 1 : 0.3, noCull: true,
+        blend: "add", alpha: awake ? 1 : 0.5, noCull: true,
         tint: awake ? [1, 0.72, 0.3] : [0.7, 0.55, 0.35],
         model: L.mul(L.translate(st.lamp[0], st.lamp[1], st.lamp[2]),
           L.scale(lr, lr, lr)) });
@@ -2169,5 +2213,7 @@
     isTouch ? "drag to look · stick to walk" : "click to look · wasd to walk",
     "chart when you are ready to leave · preferences at the terminal",
   ]);
+  window.NoctisDebug = { state, stationNear, updatePrompt,
+    get cabin() { return cabin; } };
   requestAnimationFrame(frame);
 })();
