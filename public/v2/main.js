@@ -368,9 +368,9 @@
         [(x1 - x0) / 2 + 0.01, h / 2 + 0.06, 0.06], P.wall);
       if (i > 0) b.box([x0, h / 2, back - 0.02], [0.05, h / 2, 0.05], P.frame);
     }
-    b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
-    b.box([o.doorX || -hw + 0.8, 1.05, back - 0.05], [0.38, 0.98, 0.02], P.frame);
-    e.box([(o.doorX || -hw + 0.8) + 0.34, 1.05, back - 0.07], [0.03, 0.03, 0.02], P.screenText);
+    if (!o.noDoor) b.box([o.doorX || -hw + 0.8, 1.05, back - 0.03], [0.45, 1.05, 0.03], P.wallDark);
+    if (!o.noDoor) { b.box([o.doorX || -hw + 0.8, 1.05, back - 0.05], [0.38, 0.98, 0.02], P.frame);
+    e.box([(o.doorX || -hw + 0.8) + 0.34, 1.05, back - 0.07], [0.03, 0.03, 0.02], P.screenText); }
     // front wall around the window opening
     const w = o.win;
     hull.box([(-hw - 0.12 + w.x0) / 2, h / 2, front - 0.06],
@@ -391,7 +391,7 @@
       const x = w.x0 + (w.x1 - w.x0) * i / (mull + 1);
       b.box([x, (w.y0 + w.y1) / 2, front], [0.025, (w.y1 - w.y0) / 2, 0.03], P.frame);
     }
-    b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
+    if (!o.noSill) b.box([(w.x0 + w.x1) / 2, w.y0 - 0.04, front + 0.18],
       [(w.x1 - w.x0) / 2, 0.04, 0.16], P.trim); // sill
   }
   // a wall screen: frame, glowing face, glyph bars. face = +x/-x/+z
@@ -441,65 +441,62 @@
     // the original drifter, from the study: spacious station room,
     // capsule dome center, main display front, right-wall screens.
     drifter(P) {
-      // proportions from the source (1000 units = 1m here): walk box
-      // 6.2 x 5.5, hull ~6.45 x 6.15, capsule domes radius 1.8
-      // (58% of room width) at room center, right-wall screens
-      // 0.75 x 0.51 in a row. the domes are glass roof + floor bowl
-      // you live around/over, not a solid obstacle at eye height —
-      // that was our cramp. contract: proportions/layout; mechanism
-      // (ribbed glass bands, window in front wall) is ours.
+      // rebuilt element-by-element from source layout (1000u = 1m,
+      // z mirrored so front is -z, capsule center at origin):
+      // walk box x +-3.1, z -2.8..+2.7 (source -300..-5800 rel
+      // capsule -3100); right screens on wall x=+3.54, each
+      // 0.75 wide x 0.51 tall, centers z=-1.17/-0.36/+0.46 beside
+      // the capsule, y at eye height; main display is the front
+      // wall itself (text plane), not a console; capsule domes
+      // r=1.8 h=1.667 center, upper dome overhead (rim 0.52 above
+      // eye), lower sunk as floor bowl; left wall and rear empty.
+      // named deviation: window band above the main display for
+      // direct-control helm (source sees space via dome/depolarize).
       const b = new L.Builder(), hull = new L.Builder(), e = new L.Builder();
-      shell(b, hull, e, P, { hw: 3.25, front: -3.1, back: 3.05, height: 3.4,
-        win: { x0: -2.2, x1: 2.2, y0: 1.65, y1: 3.0 }, mullions: 2, doorX: 2.4 });
-      // landing capsule: floor bowl + glass dome overhead, center
-      b.cylinder([0, 0, 0], 1.8, 1.8, 0.16, 36, P.wallDark, P.frame);
-      b.cylinder([0, 0.16, 0], 1.55, 1.55, 0.05, 36, P.frame, P.wallDark);
-      e.cylinder([0, 0.2, 0], 1.82, 1.82, 0.04, 36, P.screenText);
+      shell(b, hull, e, P, { hw: 3.54, front: -3.1, back: 3.05, height: 3.4,
+        win: { x0: -2.6, x1: 2.6, y0: 2.2, y1: 3.15 }, mullions: 2,
+        noDoor: true, noSill: true });
+      // landing capsule center: floor bowl + dome overhead
+      b.cylinder([0, 0, 0], 1.8, 1.8, 0.14, 36, P.wallDark, P.frame);
+      b.cylinder([0, 0.14, 0], 1.55, 1.55, 0.04, 36, P.frame, P.wallDark);
+      e.cylinder([0, 0.18, 0], 1.82, 1.82, 0.03, 36, P.screenText);
       const dome = new L.Builder();
-      dome.sphere([0, 1.6, 0], 1.8, 12, 36, () => [0.14, 0.22, 0.24]);
-      // keep rib bands + meridian ribs only: glass you see through,
-      // structure you can read. equator ring sits at eye height but
-      // is a band, not a wall.
+      dome.sphere([0, 1.62, 0], 1.8, 14, 36, () => [0.14, 0.22, 0.24]);
       for (let i = 0; i < dome.data.length; i += 27) {
         const ys = [dome.data[i+1], dome.data[i+10], dome.data[i+19]];
         const xs = [dome.data[i], dome.data[i+9], dome.data[i+18]];
         const zs = [dome.data[i+2], dome.data[i+11], dome.data[i+20]];
         const ay = (ys[0] + ys[1] + ys[2]) / 3;
-        if (ay < 1.58) continue;
+        if (ay < 2.1) continue; // rim 0.52 above eye, as source
         const ang = Math.atan2((zs[0]+zs[1]+zs[2]) / 3, (xs[0]+xs[1]+xs[2]) / 3);
         const rib = Math.abs(Math.sin(ang * 9)) < 0.16;
-        const band = Math.abs(ay - 1.66) < 0.09 || Math.abs(ay - 2.55) < 0.09 ||
-          ay > 3.28;
+        const band = Math.abs(ay - 2.55) < 0.09 || ay > 3.3;
         if (!rib && !band) continue;
         for (let j = 0; j < 27; j++) b.data.push(dome.data[i + j]);
       }
-      // main display: front wall below the window, gaze station
-      screen(b, e, P, -1.15, 0.92, -3.02, 3.1, 1.05, "z");
-      screen(b, e, P, 1.8, 0.92, -3.02, 1.8, 1.05, "z");
-      b.box([0, 0.28, -2.82], [2.5, 0.28, 0.22], P.wallDark);
-      keysRow(e, P, 0, 0.58, -2.78, 18, false);
-      // right wall: three screens in a row, front to rear
-      // (source 0.75 x 0.51, scaled 1.4x for legibility, ratio kept)
-      screen(b, e, P, 3.17, 1.95, -1.55, 1.05, 0.71, "x");
-      screen(b, e, P, 3.17, 1.95, -0.42, 1.05, 0.71, "x");
-      screen(b, e, P, 3.17, 1.95, 0.71, 1.05, 0.71, "x");
-      e.box([3.13, 2.36, -0.42], [0.02, 0.03, 0.55], P.screenText);
-      // left wall: canisters, conduit, storage — airy, not crowded
-      for (let i = 0; i < 3; i++)
-        b.cylinder([-2.95, 0, 1.3 + i * 0.55], 0.13, 0.13, 0.95, 10,
-          [0.48, 0.52, 0.5], P.trim);
-      b.box([-3.17, 2.55, -0.6], [0.05, 0.06, 2.4], P.frame);
-      b.box([-3.1, 1.85, -1.9], [0.12, 0.5, 0.8], P.wallDark);
-      e.box([-3.03, 2.0, -1.9], [0.02, 0.04, 0.04], P.screenText);
-      e.box([-3.03, 1.83, -1.9], [0.02, 0.04, 0.04], [0.85, 0.65, 0.35]);
-      return { b, hull, e, bounds: { x: 3.0, z0: -2.75, z1: 2.7 },
-        solids: [[0, -2.82, 0.85]],
-        spawn: [0, 1.62, 2.55], helmEye: [0, 1.72, -2.5],
-        holo: [0, 1.3, 0],
+      // main display: front wall text plane, selectors left,
+      // info right, command slots along the bottom (source screen())
+      e.box([0, 1.42, -3.04], [2.75, 0.62, 0.02], P.screen);
+      for (let r = 0; r < 4; r++) {
+        e.box([-2.25, 1.85 - r * 0.3, -3.0], [0.42, 0.035, 0.01], P.screenText);
+        for (let c = 0; c < 3; c++)
+          e.box([-0.9 + c * 1.15, 1.85 - r * 0.3, -3.0],
+            [0.45 - (r + c) % 3 * 0.1, 0.03, 0.01], P.screenText);
+      }
+      for (let c = 0; c < 4; c++)
+        e.box([-1.95 + c * 1.3, 0.68, -3.0], [0.5, 0.04, 0.01], P.keys[c % P.keys.length]);
+      // right wall trio beside capsule, source size/positions
+      for (const z of [-1.17, -0.36, 0.46])
+        screen(b, e, P, 3.5, 1.67, z, 0.75, 0.51, "x");
+      e.box([3.46, 1.95, -0.36], [0.02, 0.03, 0.4], P.screenText);
+      return { b, hull, e, bounds: { x: 3.0, z0: -2.8, z1: 2.7 },
+        solids: [],
+        spawn: [0, 1.62, 2.55], helmEye: [0, 2.5, -2.55], // helm eye in window band above display
+        holo: [0, 1.15, 0],
         stations: [
-          { id: "terminal", label: "main display", pos: [0, 1.2, -2.75], r: 2.0 },
-          { id: "chart", label: "chart screen", pos: [2.85, 1.9, -0.42], r: 1.7 },
-          { id: "helm", label: "take the helm", pos: [0, 1.4, -2.3], r: 1.35 },
+          { id: "terminal", label: "main display", pos: [0, 1.42, -2.9], r: 2.2 },
+          { id: "chart", label: "chart screen", pos: [3.2, 1.67, -0.36], r: 1.6 },
+          { id: "helm", label: "take the helm", pos: [0, 1.5, -2.45], r: 1.4 },
         ] };
     },
     // house room: domestic arrangement — rug zone, sofa, shelf wall,
@@ -907,7 +904,7 @@
   }
 
   function updateCabin(dt) {
-    const speed = (keys.ShiftLeft || keys.ShiftRight) ? 2.6 : 1.45;
+    const speed = (keys.ShiftLeft || keys.ShiftRight) ? 3.0 : 1.82; // source steady walk ~1818u/s at 1000u=1m
     let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) mz -= 1;
     if (keys.KeyS || keys.ArrowDown) mz += 1;
