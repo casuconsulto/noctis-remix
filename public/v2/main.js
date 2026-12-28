@@ -48,7 +48,7 @@
     },
   };
   const saved = Object.assign(
-    { starId: null, visited: [], res: "270", look: 100, sound: false, style: "drifter", depolarize: false,
+    { starId: null, visited: [], res: "360", look: 100, sound: false, style: "drifter", depolarize: false,
       lithium: 120, internalLight: true },
     store.load());
   saved.lithium = clamp(typeof saved.lithium === "number" ? saved.lithium : 120, 0, 120);
@@ -70,11 +70,11 @@
       saturate: 1, orbit: [0.3, 0.42, 0.34], grid: [0.16, 0.24, 0.2],
       ringHere: [0.62, 0.93, 0.44], ringSel: [1, 0.91, 0.66],
       cabinAmbient: 0.74, furniture: "drifter",
-      pal: { wall: [0.42, 0.46, 0.48], wallDark: [0.3, 0.34, 0.37],
-        trim: [0.55, 0.45, 0.32], floorA: [0.34, 0.36, 0.37],
-        floorB: [0.4, 0.42, 0.43], frame: [0.24, 0.27, 0.3],
+      pal: { wall: [0.52, 0.58, 0.62], wallDark: [0.38, 0.44, 0.5],
+        trim: [0.62, 0.68, 0.72], floorA: [0.36, 0.4, 0.43],
+        floorB: [0.43, 0.47, 0.5], frame: [0.27, 0.32, 0.37],
         seat: [0.45, 0.36, 0.28], light: [1.0, 0.9, 0.7],
-        screen: [0.08, 0.28, 0.14], screenText: [0.55, 0.95, 0.6],
+        screen: [0.03, 0.14, 0.07], screenText: [0.74, 1, 0.8],
         keys: [[0.45,0.9,0.45],[0.85,0.7,0.4],[0.5,0.8,0.85],[0.9,0.6,0.45]],
         holo: [0.35, 0.75, 0.65] },
     },
@@ -349,7 +349,7 @@
     for (let i = 0; i < rows; i++) {
       const z0 = front + i * depth / rows, z1 = front + (i + 1) * depth / rows;
       hull.box([0, h, (z0 + z1) / 2], [hw + 0.12, 0.05, (z1 - z0) / 2 + 0.01], P.wallDark);
-      if (i > 0) b.box([0, h - 0.09, z0], [hw, 0.07, 0.07], P.trim);
+      if (i > 0) b.box([0, h - 0.09, z0], [hw, 0.035, 0.035], P.trim);
     }
     e.box([0, h - 0.06, midZ], [0.14, 0.02, depth * 0.36], P.light);
     // side walls: smoked-glass-capable panels, solid posts between
@@ -362,8 +362,8 @@
           [0.065, 0.03, (z1 - z0) / 2 + 0.01], P.wallDark);
         if (i > 0) b.box([side * (hw - 0.02), h / 2, z0], [0.05, h / 2, 0.05], P.frame);
       }
-      b.box([side * (hw - 0.02), 0.5, midZ], [0.04, 0.05, depth / 2], P.trim);
-      b.box([side * (hw - 0.02), h - 0.12, midZ], [0.04, 0.05, depth / 2], P.trim);
+      b.box([side * (hw - 0.02), 0.5, midZ], [0.025, 0.025, depth / 2], P.trim);
+      b.box([side * (hw - 0.02), h - 0.12, midZ], [0.025, 0.025, depth / 2], P.trim);
     }
     // back wall panels + door outline
     const bcols = Math.max(3, Math.round(hw * 2 / 1.4));
@@ -491,7 +491,7 @@
       // its size/flash is the lithium gauge)
       // fine net, not planks: 12 ribs, near-black, drawn at low
       // alpha so sightlines to display/screens stay clear
-      const netCol = [0.05, 0.055, 0.06];
+      const netCol = [0.13, 0.15, 0.16];
       for (let i = 0; i < 12; i++) {
         const a = i / 12 * Math.PI * 2;
         net.cylinder([Math.cos(a) * 1.8, 0.18, Math.sin(a) * 1.8],
@@ -520,25 +520,35 @@
       // detail density so the big room reads as a lived-in ship,
       // not a bare hangar: subdivision mosaic on the empty walls,
       // ceiling beams, floor inlay, warm light strips
-      for (let i = 0; i < 6; i++) { // left wall panel seams
+      const mosaic = [[0.46, 0.52, 0.57], [0.58, 0.63, 0.67], [0.5, 0.56, 0.61]];
+      for (let i = 0; i < 6; i++) { // left wall subdivision mosaic
         const z = -2.6 + i * 1.05;
-        b.box([-3.5, 1.7, z], [0.025, 1.7, 0.025], P.frame);
-        b.box([-3.5, 0.55 + (i % 3) * 0.85, z + 0.5], [0.02, 0.02, 0.5], P.trim);
+        b.box([-3.5, 1.7, z], [0.015, 1.7, 0.015], P.frame);
+        for (let r = 0; r < 3; r++)
+          b.box([-3.51, 0.58 + r * 1.12, z + 0.52], [0.012, 0.53, 0.5],
+            mosaic[(i + r) % 3]);
       }
-      for (let i = 0; i < 6; i++) { // back wall mosaic
+      for (let i = 0; i < 6; i++) { // back wall subdivision mosaic
         const x = -2.9 + i * 1.16;
-        b.box([x, 1.7, 3.0], [0.025, 1.7, 0.025], P.frame);
-        if (i % 2) b.box([x + 0.55, 1.15, 3.0], [0.5, 0.55, 0.02], P.wallDark);
+        b.box([x, 1.7, 3.0], [0.015, 1.7, 0.015], P.frame);
+        for (let r = 0; r < 3; r++)
+          b.box([x + 0.57, 0.58 + r * 1.12, 3.01], [0.55, 0.53, 0.012],
+            mosaic[(i + r + 1) % 3]);
       }
+      // right wall mosaic only clear of the chart screens
+      for (const z of [-2.55, 1.85, 2.7]) for (let r = 0; r < 3; r++)
+        b.box([3.51, 0.58 + r * 1.12, z], [0.012, 0.53, 0.4],
+          mosaic[r % 3]);
       for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) // ceiling beams
-        b.box([0, 3.3, z], [3.54, 0.06, 0.06], P.frame);
-      for (const side of [-1, 1]) // warm strips, human height after y-scale
-        e.box([side * 3.48, 1.85, 0], [0.02, 0.025, 2.9], P.light);
-      e.box([0, 1.85, 3.0], [3.4, 0.025, 0.02], P.light);
+        b.box([0, 3.3, z], [3.54, 0.03, 0.03], P.frame);
+      for (const side of [-1, 1]) // warm strips high on the wall,
+        // clear above the chart screens — never crossing them
+        e.box([side * 3.48, 2.45, 0], [0.02, 0.02, 2.9], P.light);
+      e.box([0, 2.45, 3.0], [3.4, 0.02, 0.02], P.light);
       for (let i = 0; i < 8; i++) { // floor inlay spokes around bowl
         const a = i / 8 * Math.PI * 2;
         b.box([Math.cos(a) * 2.45, 0.012, Math.sin(a) * 2.45],
-          [0.5, 0.012, 0.05], P.trim);
+          [0.5, 0.012, 0.025], P.trim);
       }
       // storage niches + canisters along the left wall
       for (const z of [-1.9, 0.4, 2.3]) {
@@ -552,11 +562,11 @@
       // wall panels + vents at human height, both side walls
       for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
         const z = -2.4 + i * 1.2;
-        if (side > 0 && z > -1.8 && z < 1.0) continue; // screens live here
-        b.box([side * 3.5, 1.2, z], [0.03, 0.5, 0.5], P.wallDark);
-        b.box([side * 3.47, 1.2, z], [0.02, 0.42, 0.42], P.frame);
+        if (side > 0 && z > -2.0 && z < 1.9) continue; // screens live here; no slab over them
+        b.box([side * 3.5, 1.2, z], [0.02, 0.5, 0.5], P.wallDark);
+        b.box([side * 3.48, 1.2, z], [0.012, 0.42, 0.42], P.wall);
         for (let v = 0; v < 4; v++)
-          b.box([side * 3.45, 0.95 + v * 0.16, z], [0.015, 0.025, 0.34], P.trim);
+          b.box([side * 3.46, 0.95 + v * 0.16, z], [0.01, 0.015, 0.34], P.trim);
       }
       // conduit runs + junction boxes, front wall flanks
       for (const side of [-1, 1]) {
@@ -567,13 +577,13 @@
       }
       // floor guide stripes along the walkways
       for (const side of [-1, 1]) {
-        b.box([side * 2.55, 0.014, 0], [0.06, 0.012, 2.9], P.trim);
+        b.box([side * 2.55, 0.014, 0], [0.03, 0.012, 2.9], P.trim);
         b.box([side * 2.38, 0.014, 0], [0.025, 0.012, 2.9], P.frame);
       }
-      b.box([0, 0.014, 2.55], [3.4, 0.012, 0.06], P.trim);
+      b.box([0, 0.014, 2.55], [3.4, 0.012, 0.03], P.trim);
       // lower visual ceiling: dropped beams + hanging warm lights
       for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) {
-        b.box([0, 2.62, z], [3.54, 0.09, 0.09], P.wallDark);
+        b.box([0, 2.62, z], [3.54, 0.045, 0.045], P.wallDark);
         for (const x of [-2.4, 0, 2.4]) {
           b.box([x, 2.5, z], [0.03, 0.06, 0.03], P.frame);
           e.box([x, 2.42, z], [0.16, 0.035, 0.09], P.light);
@@ -807,14 +817,14 @@
     const ctx = chartCanvas.getContext("2d");
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.fillStyle = "#04120a"; ctx.fillRect(0, 0, 1280, 512);
-    ctx.strokeStyle = rgb(P.screenText, 0.14); ctx.lineWidth = 2;
+    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, 1280, 512);
+    ctx.strokeStyle = rgb(P.screenText, 0.08); ctx.lineWidth = 2;
     for (let i = 1; i < 8; i++) {
       ctx.beginPath(); ctx.moveTo(i * 160, 0); ctx.lineTo(i * 160, 512); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(1280, i * 64); ctx.stroke();
     }
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 44px ui-monospace, monospace";
+    ctx.font = "700 52px ui-monospace, monospace";
     ctx.fillText("chart · " + (state.star ? state.star.code : "—"), 36, 60);
     const stars = state.chart.stars.slice(0, 60);
     let labelled = 0;
@@ -830,12 +840,12 @@
         ctx.beginPath(); ctx.arc(x, y, 21, 0, 7); ctx.stroke(); }
       if ((here || labelled < 3) && Math.hypot(dx, dz) < 0.5) {
         ctx.fillStyle = rgb(P.screenText, 0.95);
-        ctx.font = "600 32px ui-monospace, monospace";
-        ctx.fillText(st.code, x + 16, y + 10); labelled++;
+        ctx.font = "700 38px ui-monospace, monospace";
+        ctx.fillText(st.code, x + 18, y + 12); labelled++;
       }
     }
-    ctx.fillStyle = rgb(P.screenText, 0.92);
-    ctx.font = "600 36px ui-monospace, monospace";
+    ctx.fillStyle = rgb(P.screenText);
+    ctx.font = "700 42px ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g · " + statusWord() +
       " · e for chart", 36, 486);
     if (cabin && cabin.quads)
@@ -864,14 +874,14 @@
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
     ctx.clearRect(0, 0, 1536, 1024);
-    ctx.fillStyle = rgb(P.screen, 0.42); // glass tint, enough for contrast
+    ctx.fillStyle = rgb(P.screen, 0.82); // glass tint, dark enough that text reads at spawn
     ctx.fillRect(0, 0, 1536, 1024);
-    ctx.shadowColor = rgb(P.screenText, 0.5); ctx.shadowBlur = 4;
+    ctx.shadowBlur = 0; // glow smears glyphs at low render height
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "600 76px ui-monospace, monospace";
+    ctx.font = "700 84px ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "preferences" : (state.star ? state.star.code : "stardrifter"), 72, 104);
-    ctx.font = "46px ui-monospace, monospace";
-    ctx.globalAlpha = 0.92;
+    ctx.font = "600 50px ui-monospace, monospace";
+    ctx.globalAlpha = 1;
     ctx.fillText(con.page === "prefs"
       ? "gaze a row · click / e · arrows + enter"
       : (state.star ? CLASS_WORDS[state.star.cls] + " · " + state.system.planets.length : "—") +
@@ -891,7 +901,7 @@
       const flash = flashing && i === con.flashRow;
       ctx.globalAlpha = flash ? (Math.sin(state.time * 26) > 0 ? 1 : 0.25) : 1;
       ctx.fillStyle = rgb(P.screenText);
-      ctx.font = (hot ? "700 " : "") + "64px ui-monospace, monospace";
+      ctx.font = (hot ? "800 " : "700 ") + "68px ui-monospace, monospace";
       ctx.fillText(row.label, 84, y);
       ctx.textAlign = "right";
       ctx.fillText(row.value, 1268, y);
@@ -900,8 +910,8 @@
     });
     // info area under the commands: live overview, always
     const infoY = 268 + rows.length * 98 + 36;
-    ctx.font = "44px ui-monospace, monospace";
-    ctx.globalAlpha = 0.88;
+    ctx.font = "600 48px ui-monospace, monospace";
+    ctx.globalAlpha = 1;
     const selRow = rows[con.sel];
     ctx.fillText(selRow ? "▸ " + selRow.label +
       (selRow.value ? " — " + selRow.value : "") : "", 72, infoY);
@@ -911,7 +921,7 @@
     ctx.globalAlpha = 1;
     // corner abbreviation, so you know where you are at a glance
     ctx.textAlign = "right";
-    ctx.font = "600 48px ui-monospace, monospace";
+    ctx.font = "700 52px ui-monospace, monospace";
     ctx.fillText(con.page === "prefs" ? "prefs" : "fcs menu", 1464, 962);
     ctx.textAlign = "left";
     ctx.shadowBlur = 0;
@@ -984,6 +994,7 @@
       holo: room.holo, stations: room.stations,
       walkSpeed: room.walkSpeed || 1.82, holoScale: room.holoScale || 1,
       console: room.console, consoleQuad: makeConsoleQuad(room.console),
+      quadSpecs: room.quads || [],
       quads: (room.quads || []).map((q) =>
         makeConsoleQuad(Object.assign({ canvas: chartCanvas }, q))),
       spawnYaw: room.spawnYaw || 0,
@@ -1299,16 +1310,22 @@
           state.cabin.pos[2] = sz + uz * sr;
         }
       }
-      const spec = cabin.console;
-      if (spec) {
+      // display planes (console + chart screens): stop at a
+      // readable distance, never clip into screen geometry
+      const planes = [];
+      if (cabin.console) planes.push([cabin.console, 0.85]);
+      for (const q of cabin.quadSpecs || []) planes.push([q, 1.1]);
+      for (const [spec, keep] of planes) {
         const rel = state.cabin.pos.map((v, i) => v - spec.c[i]);
         const dist = rel[0]*spec.n[0] + rel[1]*spec.n[1] + rel[2]*spec.n[2];
         const right = [spec.n[2], 0, -spec.n[0]];
         const u = rel[0]*right[0] + rel[2]*right[2];
-        if (dist < 0.55 && Math.abs(u) < spec.w / 2 + 0.25 &&
-            Math.abs(rel[1]) < spec.h / 2 + 0.25)
+        // vertical margin generous: eye sits below the chart
+        // screens' lower edge, the plane still blocks the walk
+        if (dist < keep && Math.abs(u) < spec.w / 2 + 0.25 &&
+            Math.abs(rel[1]) < spec.h / 2 + 1.0)
           for (let i = 0; i < 3; i++)
-            state.cabin.pos[i] += spec.n[i] * (0.55 - dist);
+            state.cabin.pos[i] += spec.n[i] * (keep - dist);
       }
       state.cabin.pos[0] = clamp(state.cabin.pos[0], -cabin.bounds.x, cabin.bounds.x);
       state.cabin.pos[2] = clamp(state.cabin.pos[2], cabin.bounds.z0, cabin.bounds.z1);
@@ -1593,7 +1610,7 @@
       renderer.draw(cabin.hull, { vp: vpCabin, camPos, lightDir, lightColor,
         ambient: amb, noCull: true });
     if (cabin.net) renderer.draw(cabin.net, { vp: vpCabin, camPos, lightDir,
-      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.5 });
+      lightColor, ambient: amb, noCull: true, blend: "alpha", alpha: 0.3 });
     if (cabin.consoleQuad) renderer.drawTextured(cabin.consoleQuad, vpCabin);
     if (cabin.quads) for (const q of cabin.quads) renderer.drawTextured(q, vpCabin);
     // fuel orb: size and flash are the lithium gauge. big and
