@@ -410,7 +410,7 @@
   function steer(dYaw, dPitch) {
     state.ship.yaw -= dYaw;
     state.ship.pitch = clamp(state.ship.pitch - dPitch, -1.45, 1.45);
-    state.ship.yawRate = clamp(state.ship.yawRate - dYaw * 2.2, -0.6, 0.6);
+    state.ship.yawRate = clamp(state.ship.yawRate - dYaw * 1.4, -0.38, 0.38);
   }
 
   // touch / drag look, tap select, pinch zoom on chart
@@ -661,8 +661,8 @@
     // approach slowdown: the closer a body, the gentler the ship.
     // this is the whole flight feel — fast between worlds, careful
     // near them, no jitter, no sudden stops.
-    const speedCap = clamp(clearance * 0.55, 9, 950);
-    const accel = clamp(clearance * 0.5, 14, 420);
+    const speedCap = clamp(clearance * 0.3, 6, 480); // oz dec 28: direct control too fast
+    const accel = clamp(clearance * 0.28, 8, 220);
     for (let i = 0; i < 3; i++)
       ship.vel[i] += (fwd[i] * thrust + right[i] * strafe) * accel * dt;
     const brake = keys.Space ? 2.6 : 0.32;
