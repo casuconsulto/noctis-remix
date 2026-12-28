@@ -623,7 +623,12 @@
       // eye height stays human — the ship grows around the pilot.
       // floor plan scales 2.25x, height only 1.35x: wide and
       // low-ceilinged reads small-house; uniform scale read hangar
-      const S = 2.25, SY = 0.95; // ceiling 3.4*0.95=3.23m: wide low slab, not hangar
+      const S = 2.25, SY = 0.80; // ceiling 3.4*0.80=2.72m
+      // source ratio (oz dec 28, checked in reference): screens
+      // y -300..+210 around eye plane 0, dome rim 515 above eye,
+      // roof eye 750 above, manual box ~5x5x1 -> height/width
+      // ~1100/6450 = 0.17. ours 2.72/15.9 = 0.17. scale is the
+      // named deviation, proportions are source.
       for (const bd of [b, hull, e, net, glass])
         for (let i = 0; i < bd.data.length; i += 9) {
           bd.data[i] *= S; bd.data[i + 1] *= SY; bd.data[i + 2] *= S;
@@ -646,10 +651,11 @@
         holo: [-2.1 * S, 0.85 * SY, 0],
         // orb hangs above the eye line, small and warm: a gauge
         // you glance up at, not a sun in the sightline
-        orb: { pos: [0, 2.55, 0], maxR: 0.42 },
+        orb: { pos: [0, 2.28, 0], maxR: 0.42 },
         console: { c: [-1.15 * S, 1.7 * SY, -3.02 * S], w: 1.53 * S, h: 2.45 * SY, n: [0, 0, 1] },
-        quads: [-1.17, -0.36, 0.46].map((z) => ({
-          c: [3.46 * S, 1.7 * SY, z * S], w: 0.75 * S, h: 2.45 * SY, n: [-1, 0, 0] })),
+        quads: [-1.17, -0.36, 0.46].map((z, i) => ({
+          c: [3.46 * S, 1.7 * SY, z * S], w: 0.75 * S, h: 2.45 * SY, n: [-1, 0, 0],
+          screen: i })), // goesnet / chart / planetary map, as manual
         // station points at human height, xz scaled: the display
         // centre is metres overhead now, interaction isn't
         stations: [
@@ -841,34 +847,88 @@
       { label: "take the helm", value: "direct control", act: "helm" },
     ];
   }
-  // chart screens carry readable content, not glyph bars: nearby
-  // stars plotted with codes, here-star ringed, lithium under
-  const chartCanvas = document.createElement("canvas");
-  chartCanvas.width = 768; chartCanvas.height = 1024; // portrait, tall panels
-  function drawChartScreens() {
-    const ctx = chartCanvas.getContext("2d");
+  // right-wall trio, distinct per manual (oz dec 28): goesnet
+  // terminal / chart / planetary map. one canvas each, labeled.
+  const screenCanvases = [0, 1, 2].map(() => {
+    const c = document.createElement("canvas");
+    c.width = 768; c.height = 1024; return c;
+  });
+  const chartCanvas = screenCanvases[1];
+  function screenBase(ctx, title, sub) {
     const P = theme().pal;
     const rgb = (c, a) => "rgba(" + c.map((v) => Math.round(clamp(v,0,1)*255)).join(",") + "," + (a == null ? 1 : a) + ")";
-    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, 768, 1024); // solid dark
-    ctx.strokeStyle = rgb(P.screenText, 0.05); ctx.lineWidth = 2;
-    for (let i = 1; i < 4; i++) {
-      ctx.beginPath(); ctx.moveTo(i * 192, 0); ctx.lineTo(i * 192, 1024); ctx.stroke();
-    }
-    for (let i = 1; i < 8; i++) {
-      ctx.beginPath(); ctx.moveTo(0, i * 128); ctx.lineTo(768, i * 128); ctx.stroke();
-    }
+    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, 768, 1024);
     ctx.fillStyle = rgb(P.screenText);
-    ctx.font = "700 54px ui-monospace, monospace";
-    ctx.fillText("chart", 36, 72);
-    ctx.font = "700 44px ui-monospace, monospace";
-    ctx.fillText(state.star ? state.star.code : "—", 36, 132);
+    ctx.font = "700 52px ui-monospace, monospace";
+    ctx.fillText(title, 36, 74);
+    ctx.font = "600 40px ui-monospace, monospace";
+    ctx.fillText(sub, 36, 130);
+    ctx.strokeStyle = rgb(P.screenText, 0.35); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(36, 158); ctx.lineTo(732, 158); ctx.stroke();
+    return { P, rgb };
+  }
+  function drawGoesScreen() {
+    const ctx = screenCanvases[0].getContext("2d");
+    const { rgb } = screenBase(ctx, "goesnet", "guide terminal");
+    ctx.font = "600 42px ui-monospace, monospace";
+    const lines = [
+      "here: " + (state.star ? state.star.code : "—"),
+      state.star ? CLASS_WORDS[state.star.cls] + " star" : "",
+      "visited: " + saved.visited.length + " stars",
+      "lithium: " + Math.round(saved.lithium) + " g",
+      "",
+      "guide entries live",
+      "in your notebook;",
+      "publishing comes",
+      "with the terminal",
+      "graft.",
+      "",
+      "> " + (Math.sin(state.time * 3) > 0 ? "_" : " "),
+    ];
+    lines.forEach((ln, i) => ctx.fillText(ln, 36, 240 + i * 62));
+  }
+  function drawLandingScreen() {
+    const ctx = screenCanvases[2].getContext("2d");
+    const { P, rgb } = screenBase(ctx, "planetary map",
+      state.star ? state.star.code : "—");
+    // system map: star center, orbit rings, planet dots
+    const cx = 384, cy = 430;
+    ctx.fillStyle = state.star ? rgb(tint(state.star.color)) : "#ffe9a8";
+    ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill();
+    const planets = state.system ? state.system.planets : [];
+    planets.forEach((pl, i) => {
+      const r = 46 + i * 34;
+      ctx.strokeStyle = rgb(P.screenText, 0.22); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+      const a = i * 2.4 + state.time * 0.01;
+      ctx.fillStyle = rgb(tint(pl.palette ? pl.palette.base : [0.7,0.7,0.7]));
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+        pl.kind === "giant" ? 13 : 9, 0, 7); ctx.fill();
+    });
+    ctx.strokeStyle = rgb(P.screenText, 0.6); ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 30, cy); ctx.lineTo(cx + 30, cy);
+    ctx.moveTo(cx, cy - 30); ctx.lineTo(cx, cy + 30); ctx.stroke();
+    ctx.fillStyle = rgb(P.screenText);
+    ctx.font = "600 40px ui-monospace, monospace";
+    planets.slice(0, 6).forEach((pl, i) =>
+      ctx.fillText(pl.code + "  " + pl.kind, 36, 800 + i * 42));
+    ctx.font = "700 40px ui-monospace, monospace";
+    ctx.fillText(statusWord() + " · capsule ready", 36, 990);
+  }
+  function drawChartScreens() {
+    drawGoesScreen(); drawLandingScreen();
+    const ctx = chartCanvas.getContext("2d");
+    const { P, rgb } = screenBase(ctx, "chart",
+      state.star ? state.star.code : "—");
     const stars = state.chart.stars.slice(0, 60);
     let labelled = 0;
     for (const st of stars) {
       if (!state.star) break;
       const dx = (st.pos[0] - state.star.pos[0]) / 62, dz = (st.pos[2] - state.star.pos[2]) / 62;
       const x = 384 + dx * 330, y = 540 + dz * 360;
-      if (x < 16 || x > 752 || y < 170 || y > 900) continue;
+      if (x < 16 || x > 752 || y < 180 || y > 900) continue;
       const here = st.id === state.star.id;
       ctx.fillStyle = here ? "#ffe9a8" : rgb(tint(st.color));
       ctx.beginPath(); ctx.arc(x, y, here ? 12 : 8, 0, 7); ctx.fill();
@@ -883,7 +943,7 @@
     ctx.fillStyle = rgb(P.screenText);
     ctx.font = "700 42px ui-monospace, monospace";
     ctx.fillText("lithium " + Math.round(saved.lithium) + " g", 36, 962);
-    ctx.fillText(statusWord() + " · e for chart", 36, 1012 - 0);
+    ctx.fillText(statusWord() + " · e for chart", 36, 1012);
     if (cabin && cabin.quads)
       for (const q of cabin.quads) renderer.updateTexture(q);
   }
@@ -1041,7 +1101,8 @@
       console: room.console, consoleQuad: makeConsoleQuad(room.console),
       quadSpecs: room.quads || [],
       quads: (room.quads || []).map((q) =>
-        makeConsoleQuad(Object.assign({ canvas: chartCanvas }, q))),
+        makeConsoleQuad(Object.assign(
+          { canvas: screenCanvases[q.screen == null ? 1 : q.screen] }, q))),
       spawnYaw: room.spawnYaw || 0,
       orb: room.orb || null };
   }
