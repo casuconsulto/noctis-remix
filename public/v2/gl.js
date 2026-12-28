@@ -382,6 +382,11 @@
     gl.bindTexture(gl.TEXTURE_2D, quad.tex);
     gl.uniform1i(this.tu.uTex, 0);
     gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    // display planes win depth ties against their bezels: no
+    // checker dither where a quad sits near a wall surface
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2, -2);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -389,6 +394,7 @@
     gl.drawArrays(gl.TRIANGLES, 0, quad.count);
     gl.bindVertexArray(null);
     gl.depthMask(true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.disable(gl.BLEND);
     gl.enable(gl.CULL_FACE);
     gl.bindTexture(gl.TEXTURE_2D, null);
