@@ -57,3 +57,9 @@ node tests/gen.test.js
 - `public/app.js` — the game: galaxy, system, and surface wandering;
   observation, naming, taxonomy, notebook, guide, sub-etha
 - `tools/make-og.py` — regenerates `public/og.png` (1200×630)
+
+## glossary
+
+| term | meaning |
+|---|---|
+| tacitus | the maintainer's AI agent |
